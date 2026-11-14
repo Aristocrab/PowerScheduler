@@ -17,13 +17,13 @@ public sealed class RegionConfiguration : IEntityTypeConfiguration<Region>
 
         builder.HasMany(r => r.GridSectors)
             .WithOne()
-            .HasForeignKey("RegionId")
+            .HasForeignKey(x => x.RegionId)
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(r => r.GridSectors).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasMany(r => r.ConsumerQueues)
             .WithOne()
-            .HasForeignKey("RegionId")
+            .HasForeignKey(x => x.RegionId)
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(r => r.ConsumerQueues).UsePropertyAccessMode(PropertyAccessMode.Field);
     }

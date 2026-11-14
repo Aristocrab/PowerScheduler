@@ -51,7 +51,7 @@ namespace PowerScheduler.Application.Database.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
-                    b.Property<Guid?>("RegionId")
+                    b.Property<Guid>("RegionId")
                         .HasColumnType("uuid");
 
                     b.Property<Instant>("UpdatedAt")
@@ -84,7 +84,7 @@ namespace PowerScheduler.Application.Database.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<Guid?>("RegionId")
+                    b.Property<Guid>("RegionId")
                         .HasColumnType("uuid");
 
                     b.Property<Instant>("UpdatedAt")
@@ -209,7 +209,8 @@ namespace PowerScheduler.Application.Database.Migrations
                     b.HasOne("PowerScheduler.Domain.Entities.Region", null)
                         .WithMany("ConsumerQueues")
                         .HasForeignKey("RegionId")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PowerScheduler.Domain.Entities.GridSector", b =>
@@ -217,7 +218,8 @@ namespace PowerScheduler.Application.Database.Migrations
                     b.HasOne("PowerScheduler.Domain.Entities.Region", null)
                         .WithMany("GridSectors")
                         .HasForeignKey("RegionId")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PowerScheduler.Domain.Entities.RefreshToken", b =>

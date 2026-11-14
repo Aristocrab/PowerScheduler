@@ -9,6 +9,8 @@ public sealed class ConsumerQueue : Entity
     {
     }
 
+    public Guid RegionId { get; private set; }
+
     public Guid GridSectorId { get; private set; }
 
     public int Number { get; private set; }
@@ -20,6 +22,7 @@ public sealed class ConsumerQueue : Entity
     public decimal LoadMw { get; private set; }
 
     internal static ConsumerQueue Create(
+        Guid regionId,
         Guid gridSectorId,
         int number,
         string name,
@@ -33,6 +36,7 @@ public sealed class ConsumerQueue : Entity
 
         var queue = new ConsumerQueue
         {
+            RegionId = regionId,
             GridSectorId = gridSectorId,
             Number = number
         };

@@ -8,13 +8,15 @@ public sealed class GridSector : Entity
     {
     }
 
+    public Guid RegionId { get; private set; }
+
     public string Name { get; private set; } = string.Empty;
 
     public decimal CapacityMw { get; private set; }
 
-    internal static GridSector Create(string name, decimal capacityMw)
+    internal static GridSector Create(Guid regionId, string name, decimal capacityMw)
     {
-        var sector = new GridSector();
+        var sector = new GridSector { RegionId = regionId };
         sector.Rename(name);
         sector.ChangeCapacity(capacityMw);
         return sector;

@@ -45,13 +45,15 @@ public sealed class Region : Entity
             throw new DomainException("Region code is required.");
         }
 
-        Code = code.Trim().ToLowerInvariant();
+        Code = NormalizeCode(code);
     }
+
+    public static string NormalizeCode(string code) => code.Trim().ToLowerInvariant();
 
     public GridSector AddGridSector(string name, decimal capacityMw)
     {
         EnsureSectorNameIsUnique(name, null);
-        var sector = GridSector.Create(name, capacityMw);
+        var sector = GridSector.Create(Id, name, capacityMw);
         _gridSectors.Add(sector);
         return sector;
     }
@@ -86,7 +88,7 @@ public sealed class Region : Entity
                 DomainErrorKind.Conflict);
         }
 
-        var queue = ConsumerQueue.Create(gridSectorId, number, name, priority, loadMw);
+        var queue = ConsumerQueue.Create(Id, gridSectorId, number, name, priority, loadMw);
         _consumerQueues.Add(queue);
         return queue;
     }
