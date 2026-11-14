@@ -27,6 +27,12 @@ public sealed class AppDbContext : DbContext
 
     public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
 
+    public DbSet<Schedule> Schedules => Set<Schedule>();
+
+    public DbSet<ScheduleSlot> ScheduleSlots => Set<ScheduleSlot>();
+
+    public DbSet<ScheduleConstraint> ScheduleConstraints => Set<ScheduleConstraint>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

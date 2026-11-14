@@ -92,7 +92,8 @@ public sealed class RegionsService : IRegionsService
             return DeleteResult.NotFound;
         }
 
-        if (await _db.GridSectors.AnyAsync(s => s.RegionId == id, cancellationToken))
+        if (await _db.GridSectors.AnyAsync(s => s.RegionId == id, cancellationToken)
+            || await _db.Schedules.AnyAsync(s => s.RegionId == id, cancellationToken))
         {
             return DeleteResult.HasDependents;
         }

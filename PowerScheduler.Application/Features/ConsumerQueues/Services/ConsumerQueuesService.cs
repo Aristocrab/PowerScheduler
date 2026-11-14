@@ -112,6 +112,12 @@ public sealed class ConsumerQueuesService : IConsumerQueuesService
             return DeleteResult.NotFound;
         }
 
+        if (await _db.ScheduleSlots.AnyAsync(s => s.QueueId == id, cancellationToken)
+            || await _db.ScheduleConstraints.AnyAsync(c => c.QueueId == id, cancellationToken))
+        {
+            return DeleteResult.HasDependents;
+        }
+
         region.RemoveConsumerQueue(id);
         await _db.SaveChangesAsync(cancellationToken);
         return DeleteResult.Deleted;

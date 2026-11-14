@@ -97,7 +97,9 @@ public sealed class GridSectorsService : IGridSectorsService
             return DeleteResult.NotFound;
         }
 
-        if (region.ConsumerQueues.Any(q => q.GridSectorId == id))
+        if (region.ConsumerQueues.Any(q => q.GridSectorId == id)
+            || await _db.ScheduleSlots.AnyAsync(s => s.GridSectorId == id, cancellationToken)
+            || await _db.ScheduleConstraints.AnyAsync(c => c.GridSectorId == id, cancellationToken))
         {
             return DeleteResult.HasDependents;
         }
