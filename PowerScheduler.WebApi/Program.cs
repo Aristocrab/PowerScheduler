@@ -1,9 +1,21 @@
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
+using NodaTime.Serialization.SystemTextJson;
+using PowerScheduler.Application;
 using PowerScheduler.Application.Database;
+using PowerScheduler.WebApi.Infrastructure;
 using Scalar.AspNetCore;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog(
+    (context, services, configuration) => configuration
+        .ReadFrom.Configuration(context.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext(),
+    writeToProviders: true);
 
 builder.AddServiceDefaults();
 
@@ -13,7 +25,25 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         builder.Configuration.GetConnectionString("powerschedulerdb"),
         npgsql => npgsql.UseNodaTime()));
 
-builder.Services.AddControllers();
+builder.Services.AddValidatorsFromAssemblyContaining<ApplicationAssemblyMarker>();
+
+builder.Services.Scan(scan => scan
+    .FromAssemblyOf<ApplicationAssemblyMarker>()
+    .AddClasses(classes => classes.Where(type => type.Name.EndsWith("Service", StringComparison.Ordinal)))
+    .AsImplementedInterfaces()
+    .WithScopedLifetime());
+
+builder.Services
+    .AddControllers(options =>
+    {
+        options.Filters.Add<FluentValidationActionFilter>();
+        options.ModelBinderProviders.Insert(0, new NodaTimeModelBinderProvider());
+    })
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.ConfigureForNodaTime(DateTimeZoneProviders.Tzdb));
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -23,6 +53,9 @@ await using (var scope = app.Services.CreateAsyncScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
 }
+
+app.UseExceptionHandler();
+app.UseSerilogRequestLogging();
 
 if (app.Environment.IsDevelopment())
 {
