@@ -1,3 +1,9 @@
 <Solution>
-  <Project Path="PowerScheduler/PowerScheduler.csproj" />
+  <Project Path="PowerScheduler.AppHost/PowerScheduler.AppHost.csproj" />
+  <Project Path="PowerScheduler.Application/PowerScheduler.Application.csproj" />
+  <Project Path="PowerScheduler.Domain/PowerScheduler.Domain.csproj" />
+  <Project Path="PowerScheduler.PluginContract/PowerScheduler.PluginContract.csproj" />
+  <Project Path="PowerScheduler.ServiceDefaults/PowerScheduler.ServiceDefaults.csproj" />
+  <Project Path="PowerScheduler.Tests/PowerScheduler.Tests.csproj" />
+  <Project Path="PowerScheduler.WebApi/PowerScheduler.WebApi.csproj" />
 </Solution>

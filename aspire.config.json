@@ -1,5 +1,5 @@
 {
   "appHost": {
-    "path": "PowerScheduler/PowerScheduler.csproj"
+    "path": "PowerScheduler.AppHost/PowerScheduler.AppHost.csproj"
   }
 }

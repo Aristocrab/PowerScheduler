@@ -9,4 +9,12 @@
         <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     </PropertyGroup>
 
+    <ItemGroup>
+      <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="13.4.6" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\PowerScheduler.WebApi\PowerScheduler.WebApi.csproj" />
+    </ItemGroup>
+
 </Project>
