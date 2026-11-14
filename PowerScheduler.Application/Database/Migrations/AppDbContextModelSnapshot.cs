@@ -67,6 +67,63 @@ namespace PowerScheduler.Application.Database.Migrations
                     b.ToTable("consumer_queues", (string)null);
                 });
 
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.Factor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Instant>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("factors", (string)null);
+                });
+
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.FactorWeight", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("FactorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Instant>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FactorId")
+                        .IsUnique();
+
+                    b.ToTable("factor_weights", (string)null);
+                });
+
             modelBuilder.Entity("PowerScheduler.Domain.Entities.GridSector", b =>
                 {
                     b.Property<Guid>("Id")
@@ -95,6 +152,35 @@ namespace PowerScheduler.Application.Database.Migrations
                     b.HasIndex("RegionId");
 
                     b.ToTable("grid_sectors", (string)null);
+                });
+
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.PublicHoliday", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<LocalDate>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("RegionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Instant>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date", "RegionId");
+
+                    b.ToTable("public_holidays", (string)null);
                 });
 
             modelBuilder.Entity("PowerScheduler.Domain.Entities.RefreshToken", b =>
@@ -213,6 +299,15 @@ namespace PowerScheduler.Application.Database.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.FactorWeight", b =>
+                {
+                    b.HasOne("PowerScheduler.Domain.Entities.Factor", null)
+                        .WithOne("Weight")
+                        .HasForeignKey("PowerScheduler.Domain.Entities.FactorWeight", "FactorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PowerScheduler.Domain.Entities.GridSector", b =>
                 {
                     b.HasOne("PowerScheduler.Domain.Entities.Region", null)
@@ -228,6 +323,12 @@ namespace PowerScheduler.Application.Database.Migrations
                         .WithMany("RefreshTokens")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.Factor", b =>
+                {
+                    b.Navigation("Weight")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PowerScheduler.Domain.Entities.Region", b =>

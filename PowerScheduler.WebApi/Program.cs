@@ -5,6 +5,9 @@ using NodaTime;
 using NodaTime.Serialization.SystemTextJson;
 using PowerScheduler.Application;
 using PowerScheduler.Application.Database;
+using PowerScheduler.Application.Features.Factors;
+using PowerScheduler.Application.Features.Factors.Interfaces;
+using PowerScheduler.Application.Features.Factors.Services;
 using PowerScheduler.Application.Features.Users.Services;
 using PowerScheduler.WebApi.Infrastructure;
 using PowerScheduler.WebApi.Infrastructure.Auth;
@@ -29,6 +32,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         npgsql => npgsql.UseNodaTime()));
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
+
+builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection(WeatherOptions.SectionName));
+builder.Services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>();
+builder.Services.AddBuiltInFactors();
 
 builder.Services.AddValidatorsFromAssemblyContaining<ApplicationAssemblyMarker>();
 
@@ -60,6 +67,13 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
+
+    var factorsService = scope.ServiceProvider.GetRequiredService<IFactorsService>();
+    var addedFactors = await factorsService.SyncRegisteredFactorsAsync(CancellationToken.None);
+    if (addedFactors > 0)
+    {
+        app.Logger.LogInformation("Registered {Count} new factor(s) with default weights.", addedFactors);
+    }
 
     var seedUsername = app.Configuration["SeedAdmin:Username"];
     var seedPassword = app.Configuration["SeedAdmin:Password"];

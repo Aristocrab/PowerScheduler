@@ -21,6 +21,12 @@ public sealed class AppDbContext : DbContext
 
     public DbSet<ConsumerQueue> ConsumerQueues => Set<ConsumerQueue>();
 
+    public DbSet<Factor> Factors => Set<Factor>();
+
+    public DbSet<FactorWeight> FactorWeights => Set<FactorWeight>();
+
+    public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
