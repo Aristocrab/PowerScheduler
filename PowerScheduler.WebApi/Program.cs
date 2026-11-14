@@ -1,10 +1,13 @@
+using System.Text.Json.Serialization;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 using NodaTime.Serialization.SystemTextJson;
 using PowerScheduler.Application;
 using PowerScheduler.Application.Database;
+using PowerScheduler.Application.Features.Users.Services;
 using PowerScheduler.WebApi.Infrastructure;
+using PowerScheduler.WebApi.Infrastructure.Auth;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -25,6 +28,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         builder.Configuration.GetConnectionString("powerschedulerdb"),
         npgsql => npgsql.UseNodaTime()));
 
+builder.Services.AddJwtAuthentication(builder.Configuration);
+
 builder.Services.AddValidatorsFromAssemblyContaining<ApplicationAssemblyMarker>();
 
 builder.Services.Scan(scan => scan
@@ -40,7 +45,10 @@ builder.Services
         options.ModelBinderProviders.Insert(0, new NodaTimeModelBinderProvider());
     })
     .AddJsonOptions(options =>
-        options.JsonSerializerOptions.ConfigureForNodaTime(DateTimeZoneProviders.Tzdb));
+    {
+        options.JsonSerializerOptions.ConfigureForNodaTime(DateTimeZoneProviders.Tzdb);
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -52,6 +60,17 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
+
+    var seedUsername = app.Configuration["SeedAdmin:Username"];
+    var seedPassword = app.Configuration["SeedAdmin:Password"];
+    if (!string.IsNullOrWhiteSpace(seedUsername) && !string.IsNullOrWhiteSpace(seedPassword))
+    {
+        var usersService = scope.ServiceProvider.GetRequiredService<IUsersService>();
+        if (await usersService.EnsureAdminAsync(seedUsername, seedPassword, CancellationToken.None))
+        {
+            app.Logger.LogInformation("Seeded initial admin user '{Username}'.", seedUsername);
+        }
+    }
 }
 
 app.UseExceptionHandler();
@@ -65,6 +84,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
