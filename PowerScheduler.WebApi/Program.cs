@@ -42,7 +42,11 @@ builder.Services.AddSingleton<IClock>(SystemClock.Instance);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("powerschedulerdb"),
-        npgsql => npgsql.UseNodaTime()));
+        npgsql =>
+        {
+            npgsql.UseNodaTime();
+            npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+        }));
 
 builder.Services.AddJwtAuthentication(builder.Configuration);
 

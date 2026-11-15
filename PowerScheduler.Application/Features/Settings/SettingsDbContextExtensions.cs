@@ -11,7 +11,7 @@ public static class SettingsDbContextExtensions
     /// </summary>
     public static async Task<SchedulerSettings> GetSettingsAsync(this AppDbContext db, CancellationToken cancellationToken)
     {
-        var settings = await db.SchedulerSettings.FirstOrDefaultAsync(cancellationToken);
+        var settings = await db.SchedulerSettings.OrderBy(s => s.Id).FirstOrDefaultAsync(cancellationToken);
         if (settings is not null)
         {
             return settings;
