@@ -3,7 +3,7 @@
 
 export type Iso = string // Instant, e.g. 2026-11-15T11:45:14.2339Z
 export type IsoDate = string // LocalDate, e.g. 2026-11-15
-export type DurationString = string // NodaTime Duration, e.g. 0:01:00:00 (D:hh:mm:ss)
+export type DurationString = string // NodaTime Duration, e.g. 1:30:00 (H:mm:ss, hours may exceed 24)
 
 export type UserRole = 'Moderator' | 'Admin'
 export type ConsumerPriority = 'Low' | 'Normal' | 'High' | 'Critical'

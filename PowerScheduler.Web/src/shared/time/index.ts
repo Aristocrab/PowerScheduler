@@ -36,25 +36,18 @@ export function formatDate(value: IsoDate, locale: string): string {
   return parseDate(value).setLocale(locale).toLocaleString(DateTime.DATE_MED)
 }
 
-/** NodaTime Duration pattern is `-D:hh:mm:ss.FFFFFFFFF`. */
+/** The API writes Durations as `-H:mm:ss.FFFFFFFFF`; hours are not folded into days. */
 export function parseDuration(value: DurationString): Duration {
   const negative = value.startsWith('-')
-  const [days = '0', hours = '0', minutes = '0', seconds = '0'] = value.replace('-', '').split(':')
-  const result = Duration.fromObject({
-    days: Number(days),
-    hours: Number(hours),
-    minutes: Number(minutes),
-    seconds: Number(seconds),
-  })
+  const [hours = '0', minutes = '0', seconds = '0'] = value.replace('-', '').split(':')
+  const result = Duration.fromObject({ hours: Number(hours), minutes: Number(minutes), seconds: Number(seconds) })
   return negative ? result.negate() : result
 }
 
 export function toDurationString(totalMinutes: number): DurationString {
-  const days = Math.floor(totalMinutes / 1440)
-  const hours = Math.floor((totalMinutes % 1440) / 60)
+  const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${days}:${pad(hours)}:${pad(minutes)}:00`
+  return `${hours}:${String(minutes).padStart(2, '0')}:00`
 }
 
 export function formatDuration(value: DurationString): string {
@@ -62,4 +55,15 @@ export function formatDuration(value: DurationString): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`
+}
+
+/** Mantine date pickers use `YYYY-MM-DD HH:mm:ss` strings; they mean Kyiv wall-clock time. */
+export function fromPicker(value: string | null): Iso | null {
+  if (!value) return null
+  const parsed = DateTime.fromSQL(value, { zone: ZONE })
+  return parsed.isValid ? toInstant(parsed) : null
+}
+
+export function toPicker(value: Iso): string {
+  return parseInstant(value).toFormat('yyyy-MM-dd HH:mm:ss')
 }
