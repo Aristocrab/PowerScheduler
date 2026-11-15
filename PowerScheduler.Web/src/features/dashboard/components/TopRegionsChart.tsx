@@ -44,9 +44,11 @@ export function TopRegionsChart({ regions }: { regions: RegionMap[] }) {
         <Tooltip
           cursor={{ fill: 'var(--mantine-color-default-hover)' }}
           contentStyle={{ background: '#222222', border: 'none', borderRadius: 8 }}
+          // Only the values: no series name ("Навантаження відключень") and no separator before them.
+          separator=""
           formatter={(value, _name, item) => [
             `${String(value)} ${t('common.mw')} · ${t('dashboard.queuesShareOut', { share: (item.payload as Row).share })}`,
-            t('dashboard.outageLoadMw'),
+            '',
           ]}
         />
         <Bar dataKey="load" fill="#3b82f6" radius={[0, 3, 3, 0]} />
