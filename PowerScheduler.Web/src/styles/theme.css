@@ -300,6 +300,22 @@ body,
   padding-left: 18px;
 }
 
+.ps-chat-text table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin-bottom: 6px;
+}
+
+.ps-chat-text th,
+.ps-chat-text td {
+  padding: 4px 8px;
+  border: 1px solid var(--mantine-color-default-border);
+  text-align: left;
+}
+
 .ps-chat-confirm {
   margin-top: 6px;
   padding: 10px 12px;

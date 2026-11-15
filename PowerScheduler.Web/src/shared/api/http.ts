@@ -107,6 +107,12 @@ async function request<T>(method: string, path: string, options: RequestOptions 
   return (await response.json()) as T
 }
 
+async function download(path: string): Promise<Blob> {
+  const response = await send(path, { method: 'GET' }, true)
+  if (!response.ok) throw await toError(response)
+  return response.blob()
+}
+
 /** POSTs JSON and returns the raw response so the caller can read a streamed body (with the same sign-in and refresh as the rest of the API). */
 export function postStream(path: string, body: unknown, signal: AbortSignal): Promise<Response> {
   return send(
@@ -122,6 +128,7 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, { body }),
   delete: (path: string) => request<void>('DELETE', path),
   upload: <T>(path: string, form: FormData) => request<T>('POST', path, { form }),
+  download,
 }
 
 export async function login(username: string, password: string): Promise<TokenResponse> {

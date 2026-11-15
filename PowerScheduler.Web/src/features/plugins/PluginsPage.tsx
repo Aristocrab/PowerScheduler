@@ -5,17 +5,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/shared/api/http'
 import type { PagedResult, Plugin } from '@/shared/api/types'
+import { localName } from '@/shared/i18n/localName'
 import { CreateWithAi } from '@/features/chat/CreateWithAi'
 import { useCanCreateWithAi } from '@/features/chat/useCanCreateWithAi'
 import { DataTable } from '@/shared/ui/DataTable'
-import { notifyError, notifySaved } from '@/shared/ui/mutations'
+import { notifyError, notifyPluginState, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 import { StatusText } from '@/shared/ui/StatusText'
 import { PluginLink } from './PluginLink'
 
 export function PluginsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const canCreateWithAi = useCanCreateWithAi()
   const client = useQueryClient()
   const [page, setPage] = usePageParam()
@@ -33,7 +34,10 @@ export function PluginsPage() {
 
   const toggle = useMutation({
     mutationFn: (plugin: Plugin) => api.post<Plugin>(`/api/Plugins/${plugin.id}/${plugin.enabled ? 'disable' : 'enable'}`),
-    onSuccess: refresh,
+    onSuccess: async (plugin) => {
+      notifyPluginState(localName(plugin.name, i18n.language), plugin.enabled)
+      await refresh()
+    },
     onError: notifyError,
   })
   const upload = useMutation({

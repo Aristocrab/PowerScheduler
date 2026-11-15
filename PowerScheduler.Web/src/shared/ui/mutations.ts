@@ -24,6 +24,17 @@ export function notifySaved() {
   notifications.show({ color: 'green', message: i18n.t('common.saved') })
 }
 
+export function notifyDeleted() {
+  notifications.show({ color: 'green', message: i18n.t('common.deleted') })
+}
+
+export function notifyPluginState(name: string, enabled: boolean) {
+  notifications.show({
+    color: 'green',
+    message: i18n.t(enabled ? 'plugins.enabledNotification' : 'plugins.disabledNotification', { name }),
+  })
+}
+
 /** Opens a confirm dialog and runs `action` on confirmation; 409 shows the has-dependents message. */
 export function confirmDelete(action: () => Promise<unknown>) {
   modals.openConfirmModal({

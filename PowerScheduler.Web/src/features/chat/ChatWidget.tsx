@@ -1,9 +1,14 @@
 import { ActionIcon, Button, Code, Group, Loader, Modal, Paper, Stack, Text, Textarea } from '@mantine/core'
 import { IconMessageChatbot, IconSend, IconX } from '@tabler/icons-react'
-import { useQueryClient } from '@tanstack/react-query'
+import { notifications } from '@mantine/notifications'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Plugin } from '@/shared/api/types'
+import { api } from '@/shared/api/http'
+import { localName } from '@/shared/i18n/localName'
 import { useSession } from '@/shared/auth/session'
+import { notifyPluginState, notifySaved } from '@/shared/ui/mutations'
 import { useChatStore } from './chatStore'
 import { SimpleMarkdown } from './SimpleMarkdown'
 import { useChatAvailable } from './useChatAvailable'
@@ -38,6 +43,21 @@ interface AssistantItem {
 type Item = UserItem | DecisionItem | AssistantItem
 
 const MAX_MESSAGES = 20
+const WRITE_TOOLS = new Set([
+  'set_region_capacity',
+  'set_factor_weight',
+  'select_algorithm',
+  'generate_schedules',
+  'update_generation_settings',
+  'create_plugin',
+  'set_plugin_enabled',
+  'add_grid_sector',
+  'update_grid_sector',
+  'delete_grid_sector',
+  'add_consumer_queue',
+  'update_consumer_queue',
+  'delete_consumer_queue',
+])
 
 function toWire(items: Item[]): WireMessage[] {
   const wire: WireMessage[] = []
@@ -107,6 +127,30 @@ function ChatPanel({ onClose }: { onClose: () => void }) {
   const patchAssistant = (id: number, change: Partial<AssistantItem>) =>
     setItems((list) => list.map((item) => (item.id === id && item.kind === 'assistant' ? { ...item, ...change } : item)))
 
+  const notifyWriteActions = async (requests: ToolRequest[]) => {
+    void client.invalidateQueries()
+    for (const request of requests) {
+      if (!WRITE_TOOLS.has(request.name)) continue
+
+      if (request.name === 'set_plugin_enabled') {
+        try {
+          const args = JSON.parse(request.arguments) as { pluginId: string; enabled: boolean }
+          const plugin = await client.fetchQuery({
+            queryKey: ['plugins', 'one', args.pluginId],
+            queryFn: () => api.get<Plugin>(`/api/Plugins/${args.pluginId}`),
+          })
+          notifyPluginState(localName(plugin.name, i18n.language), args.enabled)
+        } catch {
+          notifySaved()
+        }
+      } else if (request.name === 'generate_schedules') {
+        notifications.show({ color: 'green', message: t('schedules.generationStarted') })
+      } else {
+        notifySaved()
+      }
+    }
+  }
+
   /** Sends the conversation and fills a new assistant message while the answer streams in. */
   const run = async (history: Item[]) => {
     const id = nextId.current++
@@ -123,7 +167,9 @@ function ChatPanel({ onClose }: { onClose: () => void }) {
         patchAssistant(id, { text: event.text ?? '', followUps: event.followUps ?? [], status: 'done' })
         // the answer after a confirmed change: whatever is on the screen may be out of date now
         const last = history[history.length - 1]
-        if (last?.kind === 'decision' && last.approved) void client.invalidateQueries()
+        if (last?.kind === 'decision' && last.approved) {
+          void notifyWriteActions(last.toolRequests)
+        }
       }
       else patchAssistant(id, { status: 'error', errorCode: event.errorCode ?? 'failed' })
     }
@@ -299,22 +345,39 @@ function AssistantMessage({
 }
 
 function ToolRequestView({ request }: { request: ToolRequest }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [codeModalOpened, setCodeModalOpened] = useState(false)
+  let argumentsObject: Record<string, unknown> = {}
   let entries: [string, unknown][] = []
   try {
     // values the assistant left out (null) stay as they are, so they are not shown
-    entries = Object.entries(JSON.parse(request.arguments) as Record<string, unknown>).filter(([, value]) => value !== null)
+    argumentsObject = JSON.parse(request.arguments) as Record<string, unknown>
+    entries = Object.entries(argumentsObject).filter(([, value]) => value !== null)
   } catch {
     // unreadable arguments: show only the title
   }
+  const pluginId = request.name === 'set_plugin_enabled' && typeof argumentsObject.pluginId === 'string'
+    ? argumentsObject.pluginId
+    : null
+  const plugin = useQuery({
+    queryKey: ['plugins', 'one', pluginId],
+    queryFn: () => api.get<Plugin>(`/api/Plugins/${pluginId}`),
+    enabled: pluginId !== null,
+    staleTime: 60_000,
+  })
+  const isPluginToggle = pluginId !== null && typeof argumentsObject.enabled === 'boolean'
+  const actionTitle = isPluginToggle
+    ? t(argumentsObject.enabled ? 'plugins.enableAction' : 'plugins.disableAction', {
+        name: plugin.data ? localName(plugin.data.name, i18n.language) : t('plugins.info'),
+      })
+    : t(`chat.tools.${request.name}`, { defaultValue: request.name })
 
   return (
     <div>
       <Text size="sm" fw={600}>
-        {t(`chat.tools.${request.name}`, { defaultValue: request.name })}
+        {actionTitle}
       </Text>
-      {entries.map(([key, value]) =>
+      {entries.filter(([key]) => !(isPluginToggle && (key === 'pluginId' || key === 'enabled'))).map(([key, value]) =>
         key === 'code' ? (
           // the admin confirms exactly this code, so all of it must be readable in a large modal
           <Stack key={key} gap="xs">
