@@ -1,5 +1,3 @@
-export const ACCENT = '#3b82f6'
-
 /** Regions that have no backend data: a solid, nearly flat dark grey. */
 export const NO_DATA_GRADIENT: [string, string] = ['#1f1f1f', '#262626']
 /** Separator between adjacent oblasts, same as the canvas so they read as solid tiles. */
@@ -25,12 +23,6 @@ function mix(a: string, b: string, amount: number): string {
 export function regionGradient(share: number): [string, string] {
   const amount = Math.min(1, Math.max(0, share))
   return [mix(LOW[0], HIGH[0], amount), mix(LOW[1], HIGH[1], amount)]
-}
-
-/** Hotspot core radius in map units: grows with the square root of outage load (MW). */
-export function hotspotRadius(outageLoadMw: number, maxLoadMw: number): number {
-  if (outageLoadMw <= 0 || maxLoadMw <= 0) return 0
-  return 7 + 15 * Math.sqrt(outageLoadMw / maxLoadMw)
 }
 
 export const LEGEND_STOPS = [0, 0.25, 0.5, 0.75, 1] as const

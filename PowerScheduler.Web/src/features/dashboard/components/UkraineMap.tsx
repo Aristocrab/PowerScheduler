@@ -2,7 +2,7 @@ import { Box, Group, Paper, Text } from '@mantine/core'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RegionMap } from '@/shared/api/types'
-import { ACCENT, hotspotRadius, LEGEND_STOPS, MAP_SEPARATOR, NO_DATA_GRADIENT, regionGradient } from '../colour'
+import { LEGEND_STOPS, MAP_SEPARATOR, NO_DATA_GRADIENT, regionGradient } from '../colour'
 import { joinRegions, normalizeRegionCode, outageLoadMw, outageShare, totalQueues } from '../regionCode'
 import { MAP_HEIGHT, MAP_WIDTH, SHAPES } from '../shapes'
 
@@ -18,9 +18,7 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const { matched } = useMemo(() => joinRegions(regions, SHAPES), [regions])
   const hovered = regions.find((r) => r.regionId === hoveredId) ?? null
-  const maxLoad = Math.max(0, ...[...matched.values()].map((m) => outageLoadMw(m.region)))
-  const glowId = `${uid}-glow`
-  const fillId = (code: string) => `${uid}-fill-${normalizeRegionCode(code)}`
+  const fillId =(code: string) => `${uid}-fill-${normalizeRegionCode(code)}`
 
   // The selected region is drawn last so its outline is not covered by its neighbours.
   const ordered = [...SHAPES].sort((a, b) => {
@@ -32,13 +30,6 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
     <Box pos="relative">
       <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img" aria-label={t('dashboard.regions')} style={{ width: '100%', height: 'auto' }}>
         <defs>
-          {/* hotspot: blue glow that fades outward (no white core) */}
-          <radialGradient id={glowId}>
-            <stop offset="0%" stopColor={ACCENT} stopOpacity="0.95" />
-            <stop offset="22%" stopColor={ACCENT} stopOpacity="0.9" />
-            <stop offset="55%" stopColor={ACCENT} stopOpacity="0.28" />
-            <stop offset="100%" stopColor={ACCENT} stopOpacity="0" />
-          </radialGradient>
           {/* one small blue-to-blue gradient per oblast */}
           {SHAPES.map(({ code }) => {
             const entry = matched.get(normalizeRegionCode(code))
@@ -76,23 +67,6 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
             </path>
           )
         })}
-
-        {/* Hotspots sit above the shapes and ignore pointer events so regions stay clickable. */}
-        <g style={{ pointerEvents: 'none' }}>
-          {SHAPES.map(({ code, shape }) => {
-            const entry = matched.get(normalizeRegionCode(code))
-            if (!entry) return null
-            const radius = hotspotRadius(outageLoadMw(entry.region), maxLoad)
-            if (radius === 0) return null
-            const [cx, cy] = shape.centroid
-            return (
-              <g key={code} opacity={0.55 + 0.45 * outageShare(entry.region)}>
-                <circle className="ps-pulse" cx={cx} cy={cy} r={radius * 2.1} fill={`url(#${glowId})`} />
-                <circle cx={cx} cy={cy} r={radius * 1.6} fill={`url(#${glowId})`} />
-              </g>
-            )
-          })}
-        </g>
       </svg>
 
       {hovered && (

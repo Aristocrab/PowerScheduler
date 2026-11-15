@@ -12,8 +12,6 @@ interface ShapeProps {
 export interface MapShape {
   path: string
   name: string
-  /** Projected centroid [x, y] in map coordinates, used to place outage hotspots. */
-  centroid: [number, number]
 }
 
 export const MAP_WIDTH = 800
@@ -32,6 +30,6 @@ const pathOf = geoPath(geoMercator().fitSize([MAP_WIDTH, MAP_HEIGHT], collection
 export const SHAPES: { code: string; shape: MapShape }[] = collection.features.map(
   (f: Feature<Geometry, ShapeProps>) => ({
     code: f.properties.code,
-    shape: { path: pathOf(f) ?? '', name: f.properties.name, centroid: pathOf.centroid(f) },
+    shape: { path: pathOf(f) ?? '', name: f.properties.name },
   }),
 )
