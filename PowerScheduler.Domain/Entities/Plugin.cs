@@ -58,14 +58,15 @@ public sealed class Plugin : Entity
         LocalizedName name,
         string version,
         IEnumerable<string> factorKeys,
-        IEnumerable<string> solverKeys)
+        IEnumerable<string> solverKeys,
+        bool enabled = true)
     {
         if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > FileNameMaxLength)
         {
             throw new DomainException("Plugin file name is required.");
         }
 
-        var plugin = new Plugin { FileName = fileName.Trim(), Enabled = true };
+        var plugin = new Plugin { FileName = fileName.Trim(), Enabled = enabled };
         plugin.Refresh(name, version, factorKeys, solverKeys);
         return plugin;
     }
@@ -84,16 +85,6 @@ public sealed class Plugin : Entity
     {
         Loaded = false;
         LoadError = Truncate(string.IsNullOrWhiteSpace(error) ? "Plugin failed to load." : error.Trim(), ErrorMaxLength);
-    }
-
-    /// <summary>
-    /// The file is stored and was inspected, but plugins are registered once at startup,
-    /// so it is not active until the service restarts.
-    /// </summary>
-    public void MarkAwaitingRestart()
-    {
-        Loaded = false;
-        LoadError = null;
     }
 
     public void MarkMissing()

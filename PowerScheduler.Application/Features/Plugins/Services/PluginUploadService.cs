@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PowerScheduler.Application.Database;
+using PowerScheduler.Application.Features.Factors.Services;
 using PowerScheduler.Application.Features.Plugins.Dtos;
+using PowerScheduler.Application.Features.Plugins.Interfaces;
 using PowerScheduler.Application.Features.Plugins.Loading;
 using PowerScheduler.Domain.Entities;
 
@@ -13,18 +15,27 @@ public sealed class PluginUploadService : IPluginUploadService
 {
     private readonly AppDbContext _db;
     private readonly IOptions<PluginOptions> _options;
+    private readonly IPluginRegistry _registry;
+    private readonly IFactorsService _factors;
     private readonly ILogger<PluginUploadService> _logger;
 
-    public PluginUploadService(AppDbContext db, IOptions<PluginOptions> options, ILogger<PluginUploadService> logger)
+    public PluginUploadService(
+        AppDbContext db,
+        IOptions<PluginOptions> options,
+        IPluginRegistry registry,
+        IFactorsService factors,
+        ILogger<PluginUploadService> logger)
     {
         _db = db;
         _options = options;
+        _registry = registry;
+        _factors = factors;
         _logger = logger;
     }
 
     /// <summary>
     /// Stores an uploaded plugin DLL in the plugins folder after checking it really provides factors or solvers.
-    /// Plugins are registered once at startup, so the stored plugin becomes active after the next restart.
+    /// The plugin is loaded at once, so it needs no restart.
     /// </summary>
     public async Task<UploadPluginResult> UploadAsync(UploadPluginRequest request, CancellationToken cancellationToken)
     {
@@ -78,24 +89,33 @@ public sealed class PluginUploadService : IPluginUploadService
                 return AlreadyExists(fileName);
             }
 
+            var loaded = _registry.Register(PluginLoader.LoadFile(finalPath));
+            var loadedFactorKeys = loaded.Factors.Select(f => f.Key).ToList();
+            var loadedSolverKeys = loaded.Solvers.Select(s => s.Key).ToList();
+
             var plugin = await _db.Plugins.FirstOrDefaultAsync(
                 p => p.FileName.ToLower() == fileName.ToLower(),
                 cancellationToken);
 
             if (plugin is null)
             {
-                plugin = Plugin.Create(fileName, inspected.Name, inspected.Version, factorKeys, solverKeys);
+                plugin = Plugin.Create(fileName, inspected.Name, inspected.Version, loadedFactorKeys, loadedSolverKeys, request.Enabled);
                 _db.Plugins.Add(plugin);
             }
             else
             {
-                plugin.Refresh(inspected.Name, inspected.Version, factorKeys, solverKeys);
+                plugin.Refresh(inspected.Name, inspected.Version, loadedFactorKeys, loadedSolverKeys);
             }
 
-            plugin.MarkAwaitingRestart();
-            await _db.SaveChangesAsync(cancellationToken);
+            if (loaded.Error is not null)
+            {
+                plugin.MarkFailed(loaded.Error);
+            }
 
-            _logger.LogInformation("Plugin {FileName} uploaded; it becomes active after a restart", fileName);
+            await _db.SaveChangesAsync(cancellationToken);
+            await _factors.SyncRegisteredFactorsAsync(cancellationToken);
+
+            _logger.LogInformation("Plugin {FileName} uploaded and loaded", fileName);
             return new UploadPluginResult
             {
                 Outcome = UploadPluginOutcome.Uploaded,

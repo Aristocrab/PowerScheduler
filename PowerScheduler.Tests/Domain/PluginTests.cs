@@ -89,15 +89,17 @@ public sealed class PluginTests
     }
 
     [Fact]
-    public void MarkAwaitingRestart_ClearsLoadedAndErrorButKeepsEnabled()
+    public void Create_CanStartSwitchedOff()
     {
-        var plugin = Plugin.Create("acme.dll", Acme, "1.0", ["f"], []);
-        plugin.MarkFailed("boom");
+        var plugin = Plugin.Create("ai.dll", Acme, "1.0", ["f"], [], enabled: false);
 
-        plugin.MarkAwaitingRestart();
+        plugin.Enabled.ShouldBeFalse();
+        plugin.Loaded.ShouldBeTrue();
+    }
 
-        plugin.Loaded.ShouldBeFalse();
-        plugin.LoadError.ShouldBeNull();
-        plugin.Enabled.ShouldBeTrue();
+    [Fact]
+    public void Create_StartsSwitchedOnByDefault()
+    {
+        Plugin.Create("acme.dll", Acme, "1.0", ["f"], []).Enabled.ShouldBeTrue();
     }
 }

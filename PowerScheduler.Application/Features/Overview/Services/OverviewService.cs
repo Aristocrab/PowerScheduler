@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PowerScheduler.Application.Features.Plugins.Interfaces;
 using NodaTime;
 using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Database;
@@ -13,13 +14,15 @@ public sealed class OverviewService : IOverviewService
 {
     private readonly AppDbContext _db;
     private readonly IClock _clock;
-    private readonly IEnumerable<IScheduleSolver> _solvers;
+    private readonly IEnumerable<IScheduleSolver> _builtInSolvers;
+    private readonly IPluginRegistry _pluginRegistry;
 
-    public OverviewService(AppDbContext db, IClock clock, IEnumerable<IScheduleSolver> solvers)
+    public OverviewService(AppDbContext db, IClock clock, IEnumerable<IScheduleSolver> solvers, IPluginRegistry pluginRegistry)
     {
         _db = db;
         _clock = clock;
-        _solvers = solvers;
+        _builtInSolvers = solvers;
+        _pluginRegistry = pluginRegistry;
     }
 
     public async Task<OverviewResponse> GetOverviewAsync(CancellationToken cancellationToken)
@@ -47,7 +50,7 @@ public sealed class OverviewService : IOverviewService
                 cancellationToken),
             QueuesWithoutPowerNow = queuesOffNow,
             EnabledFactorCount = await _db.Factors.CountAsync(f => f.Weight.Enabled, cancellationToken),
-            AvailableSolverCount = _solvers.Select(s => s.Key).Distinct().Count()
+            AvailableSolverCount = _builtInSolvers.Concat(_pluginRegistry.Solvers).Select(s => s.Key).Distinct().Count()
         };
     }
 

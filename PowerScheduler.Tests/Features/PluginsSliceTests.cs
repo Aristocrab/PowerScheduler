@@ -172,12 +172,12 @@ public sealed class PluginsSliceTests : IDisposable
 
         using var provider = services.BuildServiceProvider();
 
-        provider.GetRequiredKeyedService<IScheduleFactor>("acme-factor").Key.ShouldBe("acme-factor");
-        provider.GetRequiredKeyedService<IScheduleSolver>("acme-solver").Key.ShouldBe("acme-solver");
-        provider.GetServices<IScheduleFactor>().Select(f => f.Key).ShouldBe(["acme-factor"]);
-        provider.GetServices<IScheduleSolver>().Select(s => s.Key).ShouldBe(["acme-solver"]);
+        var registry = provider.GetRequiredService<IPluginRegistry>();
+        registry.Factors.Select(f => f.Key).ShouldBe(["acme-factor"]);
+        registry.Solvers.Select(s => s.Key).ShouldBe(["acme-solver"]);
+        registry.IsFactorKeyTaken("acme-factor").ShouldBeTrue();
 
-        var registered = provider.GetRequiredService<IPluginRegistry>().Plugins.Single();
+        var registered = registry.Plugins.Single();
         registered.Factors.Count.ShouldBe(1);
         registered.Solvers.Count.ShouldBe(1);
         registered.Warnings.ShouldBeEmpty();
@@ -219,12 +219,32 @@ public sealed class PluginsSliceTests : IDisposable
         ]);
 
         using var provider = services.BuildServiceProvider();
-        var plugins = provider.GetRequiredService<IPluginRegistry>().Plugins;
+        var registry = provider.GetRequiredService<IPluginRegistry>();
+        var plugins = registry.Plugins;
 
         plugins[0].Factors.Count.ShouldBe(1);
         plugins[1].Factors.ShouldBeEmpty();
         plugins[1].Warnings.ShouldHaveSingleItem();
-        provider.GetServices<IScheduleFactor>().Count().ShouldBe(1);
+        registry.Factors.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Registry_AcceptsAPluginWhileRunning_AndRejectsItsClashingKeys()
+    {
+        var services = new ServiceCollection();
+        services.AddPlugins([Candidate("first.dll", [new StubFactor("taken")])]);
+        using var provider = services.BuildServiceProvider();
+        var registry = provider.GetRequiredService<IPluginRegistry>();
+
+        var added = registry.Register(Candidate("later.dll", [new StubFactor("fresh"), new StubFactor("taken")], [new StubSolver("fresh-solver")]));
+
+        added.Factors.Select(f => f.Key).ShouldBe(["fresh"]);
+        added.Warnings.ShouldHaveSingleItem();
+        registry.Plugins.Count.ShouldBe(2);
+        registry.Factors.Select(f => f.Key).ShouldBe(["taken", "fresh"]);
+        registry.Solvers.Select(x => x.Key).ShouldBe(["fresh-solver"]);
+        registry.IsSolverKeyTaken("fresh-solver").ShouldBeTrue();
+        registry.IsSolverKeyTaken("other").ShouldBeFalse();
     }
 
     [Theory]

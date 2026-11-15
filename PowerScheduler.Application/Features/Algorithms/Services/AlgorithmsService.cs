@@ -1,4 +1,5 @@
 using PowerScheduler.Application.Common;
+using PowerScheduler.Application.Features.Plugins.Interfaces;
 using PowerScheduler.Domain.Entities.Shared;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Algorithms.Dtos;
@@ -14,16 +15,19 @@ namespace PowerScheduler.Application.Features.Algorithms.Services;
 public sealed class AlgorithmsService : IAlgorithmsService
 {
     private readonly AppDbContext _db;
-    private readonly IEnumerable<IScheduleSolver> _solvers;
+    private readonly IEnumerable<IScheduleSolver> _builtInSolvers;
+    private readonly IPluginRegistry _pluginRegistry;
     private readonly IScheduleGenerationService _generation;
 
     public AlgorithmsService(
         AppDbContext db,
         IEnumerable<IScheduleSolver> solvers,
+        IPluginRegistry pluginRegistry,
         IScheduleGenerationService generation)
     {
         _db = db;
-        _solvers = solvers;
+        _builtInSolvers = solvers;
+        _pluginRegistry = pluginRegistry;
         _generation = generation;
     }
 
@@ -78,7 +82,7 @@ public sealed class AlgorithmsService : IAlgorithmsService
         var plugins = await PluginReferences.BySolverKeyAsync(_db, cancellationToken);
         var settings = await _db.GetSettingsAsync(cancellationToken);
 
-        return _solvers
+        return _builtInSolvers.Concat(_pluginRegistry.Solvers)
             .GroupBy(s => s.Key)
             .Select(g => g.First())
             .OrderBy(s => s.Key, StringComparer.Ordinal)
