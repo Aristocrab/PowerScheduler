@@ -239,3 +239,82 @@ body,
 .mantine-Checkbox-root:not(:has(input:disabled)) * {
   cursor: pointer;
 }
+
+/* ---------- chat ---------- */
+
+.ps-chat-button {
+  position: fixed;
+  right: var(--mantine-spacing-md);
+  bottom: var(--mantine-spacing-md);
+  z-index: 400;
+}
+
+.ps-chat-panel {
+  position: fixed;
+  right: var(--mantine-spacing-md);
+  bottom: 88px;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 104px));
+  overflow: hidden;
+  background: var(--ps-surface-1);
+}
+
+.ps-chat-header {
+  background: var(--ps-surface-2);
+}
+
+.ps-chat-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--mantine-spacing-md);
+}
+
+.ps-chat-user {
+  align-self: flex-end;
+  max-width: 85%;
+  margin-left: auto;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--ps-accent-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.ps-chat-assistant {
+  max-width: 92%;
+  font-size: var(--mantine-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.ps-chat-text p,
+.ps-chat-list {
+  margin: 0 0 6px;
+}
+
+.ps-chat-list {
+  padding-left: 18px;
+}
+
+.ps-chat-confirm {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ps-surface-2);
+}
+
+.ps-chat-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: var(--mantine-spacing-sm);
+  background: var(--ps-surface-2);
+}
+
+.ps-chat-input .mantine-Input-input {
+  background: var(--ps-surface-3);
+}

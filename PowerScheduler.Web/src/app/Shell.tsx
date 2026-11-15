@@ -2,6 +2,7 @@ import { AppShell, NavLink } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useSession } from '@/shared/auth/session'
+import { ChatWidget } from '@/features/chat/ChatWidget'
 import { visibleNav } from './nav'
 import { TopBar } from './TopBar'
 
@@ -35,6 +36,7 @@ export function Shell() {
       <AppShell.Main>
         <Outlet />
       </AppShell.Main>
+      <ChatWidget />
     </AppShell>
   )
 }

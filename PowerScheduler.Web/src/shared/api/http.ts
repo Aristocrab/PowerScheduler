@@ -107,6 +107,15 @@ async function request<T>(method: string, path: string, options: RequestOptions 
   return (await response.json()) as T
 }
 
+/** POSTs JSON and returns the raw response so the caller can read a streamed body (with the same sign-in and refresh as the rest of the API). */
+export function postStream(path: string, body: unknown, signal: AbortSignal): Promise<Response> {
+  return send(
+    path,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal },
+    true,
+  )
+}
+
 export const api = {
   get: <T>(path: string, query?: Query) => request<T>('GET', path, { query }),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body }),

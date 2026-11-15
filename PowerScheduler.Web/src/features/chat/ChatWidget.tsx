@@ -1,0 +1,307 @@
+import { ActionIcon, Button, Group, Loader, Paper, Stack, Text, Textarea } from '@mantine/core'
+import { IconMessageChatbot, IconSend, IconX } from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { api } from '@/shared/api/http'
+import { useSession } from '@/shared/auth/session'
+import { SimpleMarkdown } from './SimpleMarkdown'
+import { streamChat, type ChatStreamEvent, type ToolRequest, type WireMessage } from './stream'
+
+interface UserItem {
+  id: number
+  kind: 'user'
+  text: string
+}
+
+/** The user's answer to the confirmations of the message before it; the server needs it, the screen does not. */
+interface DecisionItem {
+  id: number
+  kind: 'decision'
+  approved: boolean
+  toolRequests: ToolRequest[]
+}
+
+interface AssistantItem {
+  id: number
+  kind: 'assistant'
+  text: string
+  followUps: string[]
+  status: 'streaming' | 'done' | 'error'
+  errorCode?: string
+  toolRequests: ToolRequest[]
+  /** undefined while the confirmations wait for the user */
+  decided?: boolean
+}
+
+type Item = UserItem | DecisionItem | AssistantItem
+
+const MAX_MESSAGES = 20
+
+function toWire(items: Item[]): WireMessage[] {
+  const wire: WireMessage[] = []
+  for (const item of items) {
+    if (item.kind === 'user') wire.push({ role: 'user', text: item.text })
+    else if (item.kind === 'decision')
+      wire.push({ role: 'user', decisions: item.toolRequests.map((r) => ({ id: r.id, approved: item.approved })) })
+    else if (item.status === 'done' || item.toolRequests.length > 0)
+      wire.push({ role: 'assistant', text: item.text, toolRequests: item.toolRequests })
+  }
+  return wire.slice(-MAX_MESSAGES)
+}
+
+/** The floating chat button and its panel; it does not exist at all until the AI is configured. */
+export function ChatWidget() {
+  const status = useQuery({
+    queryKey: ['chat', 'status'],
+    queryFn: () => api.get<{ available: boolean }>('/api/Chat/status'),
+    staleTime: 60_000,
+  })
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+
+  if (!status.data?.available) return null
+
+  return (
+    <>
+      {open && <ChatPanel onClose={() => setOpen(false)} />}
+      <ActionIcon
+        className="ps-chat-button"
+        size={56}
+        radius="xl"
+        variant="filled"
+        aria-label={open ? t('chat.close') : t('chat.open')}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? <IconX size={26} /> : <IconMessageChatbot size={28} />}
+      </ActionIcon>
+    </>
+  )
+}
+
+function ChatPanel({ onClose }: { onClose: () => void }) {
+  const { t, i18n } = useTranslation()
+  const role = useSession((s) => s.role)
+  const [items, setItems] = useState<Item[]>([])
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const nextId = useRef(1)
+  const abort = useRef<AbortController | null>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+
+  useEffect(() => () => abort.current?.abort(), [])
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
+  }, [items])
+
+  const patchAssistant = (id: number, change: Partial<AssistantItem>) =>
+    setItems((list) => list.map((item) => (item.id === id && item.kind === 'assistant' ? { ...item, ...change } : item)))
+
+  /** Sends the conversation and fills a new assistant message while the answer streams in. */
+  const run = async (history: Item[]) => {
+    const id = nextId.current++
+    setItems([...history, { id, kind: 'assistant', text: '', followUps: [], status: 'streaming', toolRequests: [] }])
+    setBusy(true)
+    const controller = new AbortController()
+    abort.current = controller
+
+    const onEvent = (event: ChatStreamEvent) => {
+      if (event.kind === 'Text') patchAssistant(id, { text: event.text ?? '' })
+      else if (event.kind === 'Approvals')
+        patchAssistant(id, { text: event.text ?? '', status: 'done', toolRequests: event.toolRequests ?? [] })
+      else if (event.kind === 'Done')
+        patchAssistant(id, { text: event.text ?? '', followUps: event.followUps ?? [], status: 'done' })
+      else patchAssistant(id, { status: 'error', errorCode: event.errorCode ?? 'failed' })
+    }
+
+    try {
+      await streamChat(i18n.language.startsWith('en') ? 'en' : 'uk', toWire(history), controller.signal, onEvent)
+      // a stream that ended without a final event is a broken one
+      setItems((list) =>
+        list.map((item) =>
+          item.id === id && item.kind === 'assistant' && item.status === 'streaming' ? { ...item, status: 'error', errorCode: 'failed' } : item,
+        ),
+      )
+    } catch {
+      patchAssistant(id, { status: 'error', errorCode: 'failed' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const ask = (text: string) => {
+    const trimmed = text.trim()
+    if (!trimmed || busy) return
+    setDraft('')
+    void run([...items, { id: nextId.current++, kind: 'user', text: trimmed }])
+  }
+
+  const decide = (assistant: AssistantItem, approved: boolean) => {
+    if (busy) return
+    const history = items.map((item) => (item.id === assistant.id ? { ...assistant, decided: approved } : item))
+    void run([...history, { id: nextId.current++, kind: 'decision', approved, toolRequests: assistant.toolRequests }])
+  }
+
+  const staff = role !== null
+  const lastAssistant = [...items].reverse().find((item): item is AssistantItem => item.kind === 'assistant')
+
+  return (
+    <Paper className="ps-chat-panel" shadow="xl">
+      <Group justify="space-between" px="md" py="sm" className="ps-chat-header">
+        <Text className="ps-heading">{t('chat.title')}</Text>
+        <Group gap="xs">
+          {items.length > 0 && (
+            <Button variant="subtle" size="compact-sm" disabled={busy} onClick={() => setItems([])}>
+              {t('chat.clear')}
+            </Button>
+          )}
+          <ActionIcon variant="subtle" onClick={onClose} aria-label={t('chat.close')}>
+            <IconX size={18} />
+          </ActionIcon>
+        </Group>
+      </Group>
+
+      <div className="ps-chat-messages" ref={scroller}>
+        {items.length === 0 && (
+          <Text size="sm" c="dimmed">
+            {staff ? t('chat.emptyStaff') : t('chat.empty')}
+          </Text>
+        )}
+        <Stack gap="sm">
+          {items.map((item) => {
+            if (item.kind === 'decision') return null
+            if (item.kind === 'user')
+              return (
+                <div key={item.id} className="ps-chat-user">
+                  {item.text}
+                </div>
+              )
+            return (
+              <AssistantMessage
+                key={item.id}
+                item={item}
+                busy={busy}
+                onDecide={(approved) => decide(item, approved)}
+              />
+            )
+          })}
+          {!busy && lastAssistant?.status === 'done' && lastAssistant.followUps.length > 0 && (
+            <Group gap="xs">
+              {lastAssistant.followUps.map((followUp) => (
+                <Button key={followUp} variant="default" size="compact-sm" onClick={() => ask(followUp)}>
+                  {followUp}
+                </Button>
+              ))}
+            </Group>
+          )}
+        </Stack>
+      </div>
+
+      <form
+        className="ps-chat-input"
+        onSubmit={(event) => {
+          event.preventDefault()
+          ask(draft)
+        }}
+      >
+        <Textarea
+          value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault()
+              ask(draft)
+            }
+          }}
+          placeholder={staff ? t('chat.placeholderStaff') : t('chat.placeholder')}
+          autosize
+          minRows={1}
+          maxRows={4}
+          maxLength={2000}
+          style={{ flex: 1 }}
+        />
+        <ActionIcon type="submit" size="lg" variant="filled" disabled={busy || !draft.trim()} aria-label={t('chat.send')}>
+          <IconSend size={18} />
+        </ActionIcon>
+      </form>
+    </Paper>
+  )
+}
+
+function AssistantMessage({
+  item,
+  busy,
+  onDecide,
+}: {
+  item: AssistantItem
+  busy: boolean
+  onDecide: (approved: boolean) => void
+}) {
+  const { t } = useTranslation()
+
+  return (
+    <div className="ps-chat-assistant">
+      {item.text && <SimpleMarkdown text={item.text} />}
+      {item.status === 'streaming' && (
+        <Group gap="xs">
+          <Loader size="xs" type="dots" />
+          <Text size="xs" c="dimmed">
+            {t('chat.typing')}
+          </Text>
+        </Group>
+      )}
+      {item.status === 'error' && (
+        <Text size="sm" c="red.4">
+          {t(`chat.errors.${item.errorCode ?? 'failed'}`, { defaultValue: t('chat.errors.failed') })}
+        </Text>
+      )}
+      {item.toolRequests.length > 0 && (
+        <Stack gap="xs" className="ps-chat-confirm">
+          <Text size="xs" c="dimmed">
+            {t('chat.confirmTitle')}
+          </Text>
+          {item.toolRequests.map((request) => (
+            <ToolRequestView key={request.id} request={request} />
+          ))}
+          {item.decided === undefined ? (
+            <Group gap="xs">
+              <Button size="compact-sm" disabled={busy} onClick={() => onDecide(true)}>
+                {t('chat.confirm')}
+              </Button>
+              <Button size="compact-sm" variant="default" disabled={busy} onClick={() => onDecide(false)}>
+                {t('chat.cancel')}
+              </Button>
+            </Group>
+          ) : (
+            <Text size="xs" c={item.decided ? 'teal.4' : 'dimmed'}>
+              {item.decided ? t('chat.confirmed') : t('chat.cancelled')}
+            </Text>
+          )}
+        </Stack>
+      )}
+    </div>
+  )
+}
+
+function ToolRequestView({ request }: { request: ToolRequest }) {
+  const { t } = useTranslation()
+  let entries: [string, unknown][] = []
+  try {
+    entries = Object.entries(JSON.parse(request.arguments) as Record<string, unknown>)
+  } catch {
+    // unreadable arguments: show only the title
+  }
+
+  return (
+    <div>
+      <Text size="sm" fw={600}>
+        {t(`chat.tools.${request.name}`, { defaultValue: request.name })}
+      </Text>
+      {entries.map(([key, value]) => (
+        <Text key={key} size="xs" c="dimmed">
+          {key}: {value === null ? '—' : String(value)}
+        </Text>
+      ))}
+    </div>
+  )
+}

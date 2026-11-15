@@ -19,7 +19,7 @@ export function App() {
       <MantineProvider theme={theme} forceColorScheme="dark">
         <ModalsProvider>
           <QueryClientProvider client={queryClient}>
-            <Notifications position="bottom-right" />
+            <Notifications position="bottom-right" style={{ bottom: 88 }} />
             <RouterProvider router={router} />
           </QueryClientProvider>
         </ModalsProvider>

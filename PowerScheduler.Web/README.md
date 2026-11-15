@@ -42,6 +42,10 @@ pnpm typecheck && pnpm lint && pnpm build
   `Region.Code`. Regions without a shape are listed under the map instead of drawn.
 - Add every user-facing string to both `src/shared/i18n/uk.ts` and `en.ts`; the `en` object is typed against `uk`.
 
+## AI chat
+
+A floating button (bottom right) opens the assistant when the AI is configured (Settings). The answer streams in over `POST /api/Chat/stream` (fetch + server-sent events, `features/chat`); changes proposed by the assistant appear as confirmation cards.
+
 ## Access
 
 | Role | Sees |
