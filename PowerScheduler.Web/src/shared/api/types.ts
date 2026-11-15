@@ -3,13 +3,13 @@
 
 export type Iso = string // Instant, e.g. 2026-11-15T11:45:14.2339Z
 export type IsoDate = string // LocalDate, e.g. 2026-11-15
+export type LocalTimeString = string // NodaTime LocalTime, e.g. 00:05:00
 export type DurationString = string // NodaTime Duration, e.g. 1:30:00 (H:mm:ss, hours may exceed 24)
 
 export type UserRole = 'Moderator' | 'Admin'
 export type ConsumerPriority = 'Low' | 'Normal' | 'High' | 'Critical'
 export type ScheduleStatus = 'Draft' | 'Published'
 export type CalculationStatus = 'Pending' | 'Running' | 'Succeeded' | 'Failed'
-export type ScheduleConstraintKind = 'MaxOutageDuration' | 'MinGapBetweenOutages' | 'MaxConcurrentLoad'
 
 export interface PagedResult<T> {
   items: T[]
@@ -90,19 +90,45 @@ export interface RegionMap {
   sectors: SectorMap[]
 }
 
+/** The plugin that provides a factor or an algorithm. */
+export interface PluginRef {
+  id: string
+  name: string
+  isBuiltIn: boolean
+  enabled: boolean
+}
+
 export interface Factor {
   id: string
   key: string
   displayName: string
   weight: { value: number; enabled: boolean; updatedAt: Iso }
-}
-export interface PublicHoliday {
-  id: string
-  date: IsoDate
-  name: string
-  regionId?: string | null
+  plugin?: PluginRef | null
 }
 
+export interface Algorithm {
+  key: string
+  displayName: string
+  plugin?: PluginRef | null
+  /** false when the plugin that provides it is switched off */
+  available: boolean
+  isActive: boolean
+}
+
+export interface RegionCapacity {
+  regionId: string
+  name: string
+  code: string
+  totalLoadMw: number
+  capacityMw?: number | null
+  deficitMw?: number | null
+}
+
+export interface Settings {
+  dailyGenerationTime: LocalTimeString
+  aiBaseUrl?: string | null
+  aiApiKeyConfigured: boolean
+}
 export interface Schedule {
   id: string
   regionId: string
@@ -120,37 +146,15 @@ export interface ScheduleSlot {
   endsAt: Iso
   loadMw: number
 }
-export interface ScheduleConstraint {
-  id: string
-  kind: ScheduleConstraintKind
-  queueId?: string | null
-  gridSectorId?: string | null
-  durationLimit?: DurationString | null
-  loadLimitMw?: number | null
-}
-export interface ConstraintViolation {
-  constraintId: string
-  kind: ScheduleConstraintKind
-  message: string
-}
 export interface ScheduleDetails extends Schedule {
   slots: ScheduleSlot[]
-  constraints: ScheduleConstraint[]
-  violations: ConstraintViolation[]
 }
 
-export interface Solver {
-  key: string
-  displayName: string
-  enabled: boolean
-}
 export interface Calculation {
   id: string
-  scheduleId: string
+  regionId: string
   solverKey: string
   slotLength: DurationString
-  outageSlotsPerQueue: number
-  maxConcurrentQueues: number
   status: CalculationStatus
   resultSlotCount: number
   warnings: string[]
@@ -166,6 +170,7 @@ export interface Plugin {
   name: string
   version: string
   enabled: boolean
+  isBuiltIn: boolean
   loaded: boolean
   loadError?: string | null
   factorKeys: string[]

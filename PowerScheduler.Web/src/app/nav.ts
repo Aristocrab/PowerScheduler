@@ -14,10 +14,13 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/schedules', labelKey: 'nav.schedules', access: 'moderator' },
   { path: '/calculations', labelKey: 'nav.calculations', access: 'moderator' },
   { path: '/factors', labelKey: 'nav.factors', access: 'moderator' },
-  { path: '/holidays', labelKey: 'nav.holidays', access: 'moderator' },
+  { path: '/algorithms', labelKey: 'nav.algorithms', access: 'moderator' },
+  { path: '/capacity', labelKey: 'nav.capacity', access: 'moderator' },
   { path: '/regions', labelKey: 'nav.regions', access: 'admin' },
   { path: '/plugins', labelKey: 'nav.plugins', access: 'admin' },
   { path: '/users', labelKey: 'nav.users', access: 'admin' },
+  // Moderators can read the settings; only admins can change them.
+  { path: '/settings', labelKey: 'nav.settings', access: 'moderator' },
 ]
 
 export function canAccess(access: Access, role: UserRole | null): boolean {

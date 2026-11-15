@@ -1,0 +1,91 @@
+import { Alert, Radio, Stack, Text } from '@mantine/core'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { PluginSource } from '@/features/plugins/PluginLink'
+import { api } from '@/shared/api/http'
+import type { Algorithm, PagedResult } from '@/shared/api/types'
+import { DataTable } from '@/shared/ui/DataTable'
+import { notifyError, notifySaved } from '@/shared/ui/mutations'
+import { PageHeader } from '@/shared/ui/PageHeader'
+import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
+import { StatusText } from '@/shared/ui/StatusText'
+
+export function AlgorithmsPage() {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const [page, setPage] = usePageParam()
+  const algorithms = useQuery({
+    queryKey: ['algorithms', page],
+    queryFn: () => api.get<PagedResult<Algorithm>>('/api/Algorithms', { page, pageSize: PAGE_SIZE }),
+  })
+  const select = useMutation({
+    mutationFn: (key: string) => api.put<Algorithm>('/api/Algorithms/active', { key }),
+    onSuccess: async () => {
+      notifySaved()
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['algorithms'] }),
+        client.invalidateQueries({ queryKey: ['calculations'] }),
+      ])
+    },
+    onError: notifyError,
+  })
+
+  const items = algorithms.data?.items ?? []
+  const active = items.find((a) => a.isActive)
+  // Without a usable active algorithm no schedules are generated: say so instead of failing silently.
+  const problem = algorithms.data && (!active ? 'algorithms.activeMissing' : !active.available ? 'algorithms.activeOff' : null)
+
+  return (
+    <Stack gap="md">
+      <PageHeader title={t('nav.algorithms')} />
+      {problem && (
+        <Alert color="red" title={t('algorithms.problemTitle')}>
+          {t(problem)}
+        </Alert>
+      )}
+      <DataTable
+        query={algorithms}
+        page={page}
+        onPageChange={setPage}
+        rowKey={(a) => a.key}
+        columns={[
+          {
+            header: t('algorithms.active'),
+            width: 90,
+            cell: (a) => (
+              <Radio
+                checked={a.isActive}
+                disabled={!a.available || select.isPending}
+                onChange={() => select.mutate(a.key)}
+                aria-label={t('algorithms.makeActive', { name: a.displayName })}
+              />
+            ),
+          },
+          {
+            header: t('common.name'),
+            cell: (a) => (
+              <Stack gap={0}>
+                <Text size="sm">{a.displayName}</Text>
+                <Text size="xs" c="dimmed" className="ps-mono">
+                  {a.key}
+                </Text>
+              </Stack>
+            ),
+          },
+          { header: t('plugins.source'), cell: (a) => <PluginSource plugin={a.plugin} /> },
+          {
+            header: t('common.status'),
+            cell: (a) =>
+              a.available ? (
+                <StatusText color={a.isActive ? 'azure' : 'gray'}>
+                  {a.isActive ? t('algorithms.inUse') : t('algorithms.ready')}
+                </StatusText>
+              ) : (
+                <StatusText color="red">{t('algorithms.off')}</StatusText>
+              ),
+          },
+        ]}
+      />
+    </Stack>
+  )
+}

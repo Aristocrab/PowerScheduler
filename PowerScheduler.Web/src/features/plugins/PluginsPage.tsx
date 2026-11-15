@@ -6,10 +6,11 @@ import { useTranslation } from 'react-i18next'
 import { api } from '@/shared/api/http'
 import type { PagedResult, Plugin } from '@/shared/api/types'
 import { DataTable } from '@/shared/ui/DataTable'
-import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 import { notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
+import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 import { StatusText } from '@/shared/ui/StatusText'
+import { PluginLink } from './PluginLink'
 
 export function PluginsPage() {
   const { t } = useTranslation()
@@ -19,7 +20,13 @@ export function PluginsPage() {
     queryKey: ['plugins', page],
     queryFn: () => api.get<PagedResult<Plugin>>('/api/Plugins', { page, pageSize: PAGE_SIZE }),
   })
-  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ['plugins'] }), client.invalidateQueries({ queryKey: ['factors'] }), client.invalidateQueries({ queryKey: ['solvers'] })])
+  // Switching a plugin on or off changes factors, algorithms and the schedules built from them at once.
+  const refresh = () =>
+    Promise.all(
+      ['plugins', 'factors', 'algorithms', 'calculations', 'overview'].map((key) =>
+        client.invalidateQueries({ queryKey: [key] }),
+      ),
+    )
 
   const toggle = useMutation({
     mutationFn: (plugin: Plugin) => api.post<Plugin>(`/api/Plugins/${plugin.id}/${plugin.enabled ? 'disable' : 'enable'}`),
@@ -69,13 +76,16 @@ export function PluginsPage() {
             cell: (p) => (
               <Group gap={6} wrap="nowrap">
                 <IconPuzzle size={16} />
-                <Stack gap={0}>
-                  <Text size="sm">{p.name}</Text>
-                  <Text size="xs" c="dimmed">
-                    {p.fileName} · v{p.version}
-                  </Text>
-                </Stack>
+                <PluginLink id={p.id} name={p.name} />
               </Group>
+            ),
+          },
+          {
+            header: t('plugins.source'),
+            cell: (p) => (
+              <Text size="xs" c="dimmed" className="ps-mono">
+                {p.isBuiltIn ? t('plugins.builtIn') : `${p.fileName} · v${p.version}`}
+              </Text>
             ),
           },
           {

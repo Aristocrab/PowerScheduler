@@ -2,12 +2,13 @@ import { Button, Group, Slider, Stack, Switch, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PluginSource } from '@/features/plugins/PluginLink'
 import { api } from '@/shared/api/http'
 import type { Factor, PagedResult } from '@/shared/api/types'
 import { DataTable } from '@/shared/ui/DataTable'
-import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 import { notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
+import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 
 export function FactorsPage() {
   const { t } = useTranslation()
@@ -37,7 +38,12 @@ export function FactorsPage() {
               </Stack>
             ),
           },
-          { header: t('factors.weight'), width: '45%', cell: (f) => <WeightEditor key={`${f.id}-${f.weight.updatedAt}`} factor={f} /> },
+          { header: t('plugins.source'), cell: (f) => <PluginSource plugin={f.plugin} /> },
+          {
+            header: t('factors.weight'),
+            width: '45%',
+            cell: (f) => <WeightEditor key={`${f.id}-${f.weight.updatedAt}-${String(f.plugin?.enabled)}`} factor={f} />,
+          },
         ]}
       />
     </>
@@ -49,6 +55,8 @@ function WeightEditor({ factor }: { factor: Factor }) {
   const client = useQueryClient()
   const [value, setValue] = useState(Number(factor.weight.value))
   const [enabled, setEnabled] = useState(factor.weight.enabled)
+  // A factor of a switched-off plugin does not take part, whatever its own switch says.
+  const offByPlugin = factor.plugin?.enabled === false
   const save = useMutation({
     mutationFn: () => api.put<Factor>(`/api/Factors/${factor.id}/weight`, { weight: value, enabled }),
     onSuccess: async () => {
@@ -60,15 +68,36 @@ function WeightEditor({ factor }: { factor: Factor }) {
   const dirty = value !== Number(factor.weight.value) || enabled !== factor.weight.enabled
 
   return (
-    <Group gap="md" wrap="nowrap">
-      <Slider value={value} onChange={setValue} min={0} max={1} step={0.05} flex={1} disabled={!enabled} label={(v) => v.toFixed(2)} />
-      <Text size="sm" ff="monospace" w={36}>
-        {value.toFixed(2)}
-      </Text>
-      <Switch checked={enabled} onChange={(e) => setEnabled(e.currentTarget.checked)} aria-label={t('common.enabled')} />
-      <Button size="xs" disabled={!dirty} loading={save.isPending} onClick={() => save.mutate()}>
-        {t('common.save')}
-      </Button>
-    </Group>
+    <Stack gap={4}>
+      <Group gap="md" wrap="nowrap">
+        <Slider
+          value={value}
+          onChange={setValue}
+          min={0}
+          max={1}
+          step={0.05}
+          flex={1}
+          disabled={!enabled || offByPlugin}
+          label={(v) => v.toFixed(2)}
+        />
+        <Text size="sm" className="ps-mono" w={36}>
+          {value.toFixed(2)}
+        </Text>
+        <Switch
+          checked={enabled}
+          onChange={(e) => setEnabled(e.currentTarget.checked)}
+          disabled={offByPlugin}
+          aria-label={t('common.enabled')}
+        />
+        <Button size="xs" disabled={!dirty || offByPlugin} loading={save.isPending} onClick={() => save.mutate()}>
+          {t('common.save')}
+        </Button>
+      </Group>
+      {offByPlugin && (
+        <Text size="xs" c="dimmed">
+          {t('factors.offByPlugin')}
+        </Text>
+      )}
+    </Stack>
   )
 }
