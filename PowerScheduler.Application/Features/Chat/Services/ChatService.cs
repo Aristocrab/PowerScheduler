@@ -85,56 +85,79 @@ public sealed class ChatService : IChatService
         var approvals = new List<ChatToolRequest>();
         var lastText = string.Empty;
 
-        await using var enumerator = client.GetStreamingResponseAsync(messages, options, cancellationToken)
+        var enumerator = client.GetStreamingResponseAsync(messages, options, cancellationToken)
             .GetAsyncEnumerator(cancellationToken);
-        while (true)
+        var retriedWithoutReasoning = false;
+        try
         {
-            ChatResponseUpdate? update = null;
-            var failed = false;
-            try
+            while (true)
             {
-                if (!await enumerator.MoveNextAsync())
+                ChatResponseUpdate? update = null;
+                var failed = false;
+                Exception? lastFailure = null;
+                try
                 {
-                    break;
-                }
-
-                update = enumerator.Current;
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                _logger.LogWarning(exception, "The AI service failed while answering a chat message");
-                failed = true;
-            }
-
-            if (failed || update is null)
-            {
-                yield return Error("provider-failed");
-                yield break;
-            }
-
-            foreach (var content in update.Contents)
-            {
-                if (content is TextContent text)
-                {
-                    json.Append(text.Text);
-                }
-                else if (content is ToolApprovalRequestContent approval && approval.ToolCall is FunctionCallContent call)
-                {
-                    approvals.Add(new ChatToolRequest
+                    if (!await enumerator.MoveNextAsync())
                     {
-                        Id = approval.RequestId,
-                        Name = call.Name,
-                        Arguments = JsonSerializer.Serialize(call.Arguments ?? new Dictionary<string, object?>(), JsonOptions)
-                    });
+                        break;
+                    }
+
+                    update = enumerator.Current;
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    lastFailure = exception;
+                    failed = true;
+                }
+
+                // Reasoning models refuse function tools unless the reasoning is switched off; other models refuse
+                // the reasoning setting. So it is only sent after the service itself asked for it.
+                if (failed && !retriedWithoutReasoning && json.Length == 0 && lastFailure?.Message.Contains("reasoning_effort", StringComparison.Ordinal) == true)
+                {
+                    retriedWithoutReasoning = true;
+                    options.Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None };
+                    await enumerator.DisposeAsync();
+                    enumerator = client.GetStreamingResponseAsync(messages, options, cancellationToken)
+                        .GetAsyncEnumerator(cancellationToken);
+                    continue;
+                }
+
+                if (failed || update is null)
+                {
+                    _logger.LogWarning(lastFailure, "The AI service failed while answering a chat message");
+                    yield return Error("provider-failed");
+                    yield break;
+                }
+
+                foreach (var content in update.Contents)
+                {
+                    if (content is TextContent text)
+                    {
+                        json.Append(text.Text);
+                    }
+                    else if (content is ToolApprovalRequestContent approval && approval.ToolCall is FunctionCallContent call)
+                    {
+                        approvals.Add(new ChatToolRequest
+                        {
+                            Id = approval.RequestId,
+                            Name = call.Name,
+                            Arguments = JsonSerializer.Serialize(call.Arguments ?? new Dictionary<string, object?>(), JsonOptions)
+                        });
+                    }
+                }
+
+                var partial = PartialJsonText.Extract(json.ToString());
+                if (partial is not null && partial != lastText)
+                {
+                    lastText = partial;
+                    yield return new ChatStreamEvent { Kind = ChatStreamEventKind.Text, Text = partial };
                 }
             }
 
-            var partial = PartialJsonText.Extract(json.ToString());
-            if (partial is not null && partial != lastText)
-            {
-                lastText = partial;
-                yield return new ChatStreamEvent { Kind = ChatStreamEventKind.Text, Text = partial };
-            }
+        }
+        finally
+        {
+            await enumerator.DisposeAsync();
         }
 
         if (approvals.Count > 0)
