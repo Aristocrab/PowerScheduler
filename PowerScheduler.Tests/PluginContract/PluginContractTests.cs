@@ -65,6 +65,11 @@ public sealed class PluginContractTests
             new SchedulingProblem
             {
                 RegionId = Guid.NewGuid(),
+                RegionCode = "UA-30",
+                RegionName = "м. Київ",
+                TimeZone = DateTimeZone.Utc,
+                CapacityMw = 10m,
+                TotalLoadMw = 1m,
                 Period = period,
                 Slots = slots,
                 Queues =

@@ -137,7 +137,9 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
             ?? throw new DomainException($"Algorithm '{job.SolverKey}' is unavailable: it is not registered.");
 
         var zone = DateTimeZoneProviders.Tzdb[TimeZoneId];
-        var now = _clock.GetCurrentInstant();
+        // The plan starts at the current minute: what happened before it stays, what is running is cut here.
+        var clockNow = _clock.GetCurrentInstant();
+        var now = Instant.FromUnixTimeTicks(clockNow.ToUnixTimeTicks() - clockNow.ToUnixTimeTicks() % NodaConstants.TicksPerMinute);
         var today = now.InZone(zone).Date;
         var settings = await _db.GetSettingsAsync(cancellationToken);
         var days = Enumerable.Range(0, settings.HorizonDays)
@@ -154,16 +156,21 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
             .Where(s => s.RegionId == region.Id && dayStarts.Contains(s.StartsAt))
             .ToListAsync(cancellationToken);
 
-        // Only slots that have not started yet are planned: finished and running slots are history. The one
-        // exception is a day that has no schedule yet: nothing exists to protect, so its running slot is planned.
-        var todayIsNew = schedules.All(s => s.StartsAt != days[0].Start);
+        // Days beyond the horizon (left from a longer horizon or another algorithm) lose their outages that
+        // have not started, so they cannot contradict the new plan.
+        var horizonEnd = days[^1].End;
+        var beyondHorizon = await _db.Schedules
+            .Include(s => s.Slots)
+            .Where(s => s.RegionId == region.Id && s.StartsAt >= horizonEnd)
+            .ToListAsync(cancellationToken);
+
+        // Every slot that has not ended yet is planned, the running one as a whole; the result is cut at "now".
         var slots = new List<SlotDescriptor>();
         foreach (var day in days)
         {
             foreach (var slot in CalculationSlotGrid.Build(day.Start, day.End, job.SlotLength))
             {
-                var running = todayIsNew && day.Date == today && slot.Interval.End > now;
-                if (slot.Interval.Start >= now || running)
+                if (slot.Interval.End > now)
                 {
                     slots.Add(new SlotDescriptor { Index = slots.Count, Interval = slot.Interval });
                 }
@@ -175,7 +182,7 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
             throw new DomainException($"The planning horizon contains {slots.Count} slots, which is not supported.");
         }
 
-        var cutoff = slots[0].Interval.Start;
+        var cutoff = now;
         var warnings = new List<string>();
         var queues = region.ConsumerQueues.ToList();
         var queuesById = queues.ToDictionary(q => q.Id);
@@ -186,9 +193,10 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
 
         var required = Math.Max(0m, queues.Sum(q => q.LoadMw) - capacity);
         var merged = new List<MergedOutage>();
-        if (required > 0)
+        // The algorithm always runs (even without a deficit): a custom one may decide on its own, for example by region.
+        if (queues.Count > 0)
         {
-            var period = new Interval(cutoff, slots[^1].Interval.End);
+            var period = new Interval(slots[0].Interval.Start, slots[^1].Interval.End);
             var factorScores = await EvaluateFactorsAsync(
                 region,
                 period,
@@ -200,6 +208,11 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
             var problem = new SchedulingProblem
             {
                 RegionId = region.Id,
+                RegionCode = region.Code,
+                RegionName = region.Name,
+                TimeZone = zone,
+                CapacityMw = capacity,
+                TotalLoadMw = queues.Sum(q => q.LoadMw),
                 Period = period,
                 Slots = slots,
                 Queues = queues
@@ -248,21 +261,11 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
                 _db.Schedules.Add(schedule);
             }
 
-            // A queue whose outage is already running keeps it: new outages start after it ends.
-            var runningUntil = schedule.Slots
-                .Where(s => s.StartsAt < cutoff && s.EndsAt > cutoff)
-                .GroupBy(s => s.QueueId)
-                .ToDictionary(g => g.Key, g => g.Max(s => s.EndsAt));
-
             var outages = new List<PlannedOutage>();
             foreach (var outage in merged)
             {
-                var startsAt = Instant.Max(outage.StartsAt, day.Start);
+                var startsAt = Instant.Max(Instant.Max(outage.StartsAt, day.Start), cutoff);
                 var endsAt = Instant.Min(outage.EndsAt, day.End);
-                if (runningUntil.TryGetValue(outage.QueueId, out var until))
-                {
-                    startsAt = Instant.Max(startsAt, until);
-                }
 
                 if (startsAt >= endsAt)
                 {
@@ -275,6 +278,11 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
 
             schedule.RebuildFrom(cutoff, outages);
             planned += outages.Count;
+        }
+
+        foreach (var schedule in beyondHorizon)
+        {
+            schedule.RebuildFrom(cutoff, []);
         }
 
         return new Outcome(planned, warnings);

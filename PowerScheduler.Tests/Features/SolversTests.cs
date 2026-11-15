@@ -41,6 +41,11 @@ public sealed class SolversTests
         bool allowCriticalCuts = true) => new()
     {
         RegionId = Guid.NewGuid(),
+        RegionCode = "UA-46",
+        RegionName = "Львівська область",
+        TimeZone = DateTimeZone.Utc,
+        CapacityMw = 100m,
+        TotalLoadMw = queues.Sum(q => q.LoadMw),
         Period = new Interval(Start, Start + Duration.FromHours(slotCount)),
         Slots = Slots(slotCount),
         Queues = queues,

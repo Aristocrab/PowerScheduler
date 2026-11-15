@@ -55,7 +55,7 @@ public sealed class ScheduleTests
     }
 
     [Fact]
-    public void RebuildFrom_ReplacesOnlyOutagesThatStartAtOrAfterTheCutoff()
+    public void RebuildFrom_ReplacesOutagesFromTheCutoffAndShortensTheOneInProgress()
     {
         var schedule = NewSchedule();
         var finished = Guid.NewGuid();
@@ -69,6 +69,36 @@ public sealed class ScheduleTests
 
         schedule.Slots.Select(s => s.QueueId).ShouldBe([finished, running, replacement], ignoreOrder: true);
         schedule.Slots.ShouldNotContain(s => s.QueueId == future);
+        var shortened = schedule.Slots.Single(s => s.QueueId == running);
+        shortened.StartsAt.ShouldBe(Day + Duration.FromHours(5));
+        shortened.EndsAt.ShouldBe(cutoff);
+        schedule.Slots.Single(s => s.QueueId == finished).EndsAt.ShouldBe(Day + Duration.FromHours(2));
+    }
+
+    [Fact]
+    public void RebuildFrom_CutsAnOutageInProgressWhenTheNewPlanKeepsThePowerOn()
+    {
+        var schedule = NewSchedule();
+        var queue = Guid.NewGuid();
+        schedule.RebuildFrom(Day, [Outage(queue, 20, 23)]);
+        var now = Day + Duration.FromHours(20) + Duration.FromMinutes(44);
+
+        schedule.RebuildFrom(now, []);
+
+        var slot = schedule.Slots.Single();
+        slot.StartsAt.ShouldBe(Day + Duration.FromHours(20));
+        slot.EndsAt.ShouldBe(now);
+    }
+
+    [Fact]
+    public void RebuildFrom_LeavesAnOutageThatEndsExactlyAtTheCutoff()
+    {
+        var schedule = NewSchedule();
+        schedule.RebuildFrom(Day, [Outage(Guid.NewGuid(), 4, 6)]);
+
+        schedule.RebuildFrom(Day + Duration.FromHours(6), []);
+
+        schedule.Slots.Single().EndsAt.ShouldBe(Day + Duration.FromHours(6));
     }
 
     [Fact]

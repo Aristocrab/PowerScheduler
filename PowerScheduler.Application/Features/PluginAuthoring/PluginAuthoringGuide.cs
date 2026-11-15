@@ -29,7 +29,7 @@ public static class PluginAuthoringGuide
         ALGORITHM (IScheduleSolver)
         - string Key; IReadOnlyDictionary<string, string> DisplayNames;
           Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken).
-        - SchedulingProblem: Slots, Queues (QueueDescriptor: QueueId, GridSectorId, Number, PriorityLevel 0 low..3 critical, LoadMw), FactorScores (WeightedFactorScores: FactorKey, Weight, Scores), RequiredOutageLoadMw (the load that must be without power in EVERY slot), AllowCriticalCuts (when false never switch off a queue with PriorityLevel 3).
+        - SchedulingProblem: RegionId, RegionCode (like "UA-30" for the city of Kyiv), RegionName, TimeZone (NodaTime), CapacityMw, TotalLoadMw, Slots, Queues (QueueDescriptor: QueueId, GridSectorId, Number, PriorityLevel 0 low..3 critical, LoadMw), FactorScores (WeightedFactorScores: FactorKey, Weight, Scores), RequiredOutageLoadMw (the load that must be without power in EVERY slot), AllowCriticalCuts (when false never switch off a queue with PriorityLevel 3). The algorithm runs for every region with queues, also when RequiredOutageLoadMw is 0, so it may decide by RegionCode.
         - Return SchedulingSolution { Assignments = list of OutageAssignment { QueueId, SlotIndex } } (a queue without power in a slot). Never assign the same queue twice in one slot. Warnings (list of strings) is optional.
         - Weighted tolerance of a slot: sum over FactorScores of Weight * score.Tolerance for that SlotIndex.
 

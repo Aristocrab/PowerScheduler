@@ -25,6 +25,17 @@ public sealed class ScheduleSlot : Entity
 
     public bool Overlaps(Instant startsAt, Instant endsAt) => StartsAt < endsAt && startsAt < EndsAt;
 
+    /// <summary>Ends a slot that is in progress at <paramref name="instant"/>; what already happened stays.</summary>
+    internal void EndAt(Instant instant)
+    {
+        if (instant <= StartsAt || instant >= EndsAt)
+        {
+            throw new DomainException("A slot can only be shortened to a moment inside it.");
+        }
+
+        EndsAt = instant;
+    }
+
     internal static ScheduleSlot Create(
         Guid scheduleId,
         Guid queueId,

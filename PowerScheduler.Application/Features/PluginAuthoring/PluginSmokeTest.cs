@@ -167,6 +167,11 @@ public static class PluginSmokeTest
             var problem = new SchedulingProblem
             {
                 RegionId = Guid.NewGuid(),
+                RegionCode = "UA-46",
+                RegionName = "Львівська область",
+                TimeZone = DateTimeZoneProviders.Tzdb["Europe/Kyiv"],
+                CapacityMw = 100m,
+                TotalLoadMw = 112m,
                 Period = new Interval(Start, Start.Plus(Duration.FromHours(SlotCount))),
                 Slots = Slots(),
                 Queues = queues,

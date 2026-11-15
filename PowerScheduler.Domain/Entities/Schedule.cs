@@ -6,7 +6,8 @@ namespace PowerScheduler.Domain.Entities;
 
 /// <summary>
 /// The outage schedule of one region for one calendar day. Schedules are produced by the generator only:
-/// they are published on creation, past slots never change, and only the future part can be rebuilt.
+/// they are published on creation, finished slots never change, a slot in progress is shortened to the moment
+/// of a rebuild, and everything after that moment can be rebuilt.
 /// </summary>
 public sealed class Schedule : Entity
 {
@@ -59,12 +60,16 @@ public sealed class Schedule : Entity
     }
 
     /// <summary>
-    /// Replaces the outages that start at or after <paramref name="from"/>. Slots that started earlier
-    /// (finished or in progress) are history and stay untouched.
+    /// Replaces the outages from <paramref name="from"/> on. Slots that ended earlier are history and stay
+    /// untouched; a slot that is in progress at <paramref name="from"/> is shortened to end there.
     /// </summary>
     public void RebuildFrom(Instant from, IEnumerable<PlannedOutage> outages)
     {
         _slots.RemoveAll(slot => slot.StartsAt >= from);
+        foreach (var slot in _slots.Where(slot => slot.EndsAt > from))
+        {
+            slot.EndAt(from);
+        }
 
         foreach (var outage in outages)
         {

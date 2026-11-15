@@ -6,6 +6,21 @@ public sealed class SchedulingProblem
 {
     public required Guid RegionId { get; init; }
 
+    /// <summary>The ISO 3166-2:UA code of the region, like "UA-30" for the city of Kyiv or "UA-46" for Lviv oblast.</summary>
+    public required string RegionCode { get; init; }
+
+    /// <summary>The region name in Ukrainian.</summary>
+    public required string RegionName { get; init; }
+
+    /// <summary>The region time zone (Europe/Kyiv), for turning slot instants into local time.</summary>
+    public required DateTimeZone TimeZone { get; init; }
+
+    /// <summary>The region capacity in MW.</summary>
+    public required decimal CapacityMw { get; init; }
+
+    /// <summary>The sum of the load of all queues in MW.</summary>
+    public required decimal TotalLoadMw { get; init; }
+
     public required Interval Period { get; init; }
 
     public required IReadOnlyList<SlotDescriptor> Slots { get; init; }
