@@ -1,8 +1,11 @@
 using PowerScheduler.Application.Database;
+using PowerScheduler.Application.Features.Chat.Interfaces;
 using PowerScheduler.Application.Features.Generation.Services;
 using PowerScheduler.Application.Features.Settings.Dtos;
 using PowerScheduler.Application.Features.Settings.Interfaces;
+using Microsoft.Extensions.Logging;
 using PowerScheduler.Domain.Entities;
+using PowerScheduler.Domain.Entities.Shared;
 
 namespace PowerScheduler.Application.Features.Settings.Services;
 
@@ -11,12 +14,18 @@ public sealed class SettingsService : ISettingsService
     private readonly AppDbContext _db;
     private readonly ISecretProtector _secrets;
     private readonly IScheduleGenerationService _generation;
+    private readonly IChatClientFactory _chatClients;
+    private readonly ILogger<SettingsService> _logger;
 
-    public SettingsService(AppDbContext db, ISecretProtector secrets, IScheduleGenerationService generation)
+    public SettingsService(AppDbContext db, ISecretProtector secrets, IScheduleGenerationService generation,
+        IChatClientFactory chatClients,
+        ILogger<SettingsService> logger)
     {
         _db = db;
         _secrets = secrets;
         _generation = generation;
+        _chatClients = chatClients;
+        _logger = logger;
     }
 
     public async Task<SettingsResponse> GetAsync(CancellationToken cancellationToken) =>
@@ -55,6 +64,32 @@ public sealed class SettingsService : ISettingsService
 
         await _db.SaveChangesAsync(cancellationToken);
         return ToResponse(settings);
+    }
+
+    public async Task<AiModelsResponse> ListAiModelsAsync(ListAiModelsRequest request, CancellationToken cancellationToken)
+    {
+        var settings = await _db.GetSettingsAsync(cancellationToken);
+        var baseUrl = string.IsNullOrWhiteSpace(request.AiBaseUrl) ? settings.AiBaseUrl : request.AiBaseUrl.Trim();
+        var apiKey = string.IsNullOrEmpty(request.AiApiKey)
+            ? settings.AiApiKeyProtected is null ? null : _secrets.Unprotect(settings.AiApiKeyProtected)
+            : request.AiApiKey;
+
+        if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(apiKey)
+            || !Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new DomainException("The URL and the API key are needed to load the models.");
+        }
+
+        try
+        {
+            return new AiModelsResponse { Models = await _chatClients.ListModelsAsync(baseUrl, apiKey, cancellationToken) };
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogWarning(exception, "Could not load the models from the AI service");
+            throw new DomainException("The AI service did not return a list of models.");
+        }
     }
 
     public async Task<SettingsResponse> ResetGenerationDefaultsAsync(CancellationToken cancellationToken)

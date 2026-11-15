@@ -1,6 +1,7 @@
-import { Button, Card, Group, NumberInput, PasswordInput, Select, Stack, Switch, Text, TextInput } from '@mantine/core'
+import { Button, Card, Group, Loader, NumberInput, PasswordInput, Select, Stack, Switch, Text, TextInput } from '@mantine/core'
 import { TimeInput } from '@mantine/dates'
 import { useForm } from '@mantine/form'
+import { useDebouncedValue } from '@mantine/hooks'
 import { modals } from '@mantine/modals'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -219,12 +220,12 @@ function AiCard({ settings }: { settings: Settings }) {
             readOnly={!canEdit}
             {...form.getInputProps('aiBaseUrl')}
           />
-          <TextInput
-            label={t('settings.aiModel')}
-            description={t('settings.aiModelHint')}
-            placeholder="gpt-4o-mini"
+          <ModelField
+            baseUrl={form.values.aiBaseUrl}
+            apiKey={form.values.aiApiKey}
+            keyConfigured={settings.aiApiKeyConfigured}
             readOnly={!canEdit}
-            {...form.getInputProps('aiModel')}
+            inputProps={form.getInputProps('aiModel')}
           />
           <PasswordInput
             label={t('settings.aiApiKey')}
@@ -249,5 +250,71 @@ function AiCard({ settings }: { settings: Settings }) {
         </Stack>
       </Card>
     </form>
+  )
+}
+
+type ModelInputProps = ReturnType<ReturnType<typeof useForm<{ aiModel: string }>>['getInputProps']>
+
+/**
+ * The model is picked from the list the AI service offers; the list loads by itself as soon as the URL and a
+ * key (typed or saved) are known. A service without a list gets a plain text field instead.
+ */
+function ModelField({
+  baseUrl,
+  apiKey,
+  keyConfigured,
+  readOnly,
+  inputProps,
+}: {
+  baseUrl: string
+  apiKey: string
+  keyConfigured: boolean
+  readOnly: boolean
+  inputProps: ModelInputProps
+}) {
+  const { t } = useTranslation()
+  const [debounced] = useDebouncedValue({ baseUrl: baseUrl.trim(), apiKey }, 600)
+  const canLoad = !readOnly && debounced.baseUrl !== '' && (debounced.apiKey !== '' || keyConfigured)
+  const models = useQuery({
+    queryKey: ['ai-models', debounced.baseUrl, debounced.apiKey],
+    queryFn: () =>
+      api.post<{ models: string[] }>('/api/Settings/ai/models', {
+        aiBaseUrl: debounced.baseUrl || null,
+        aiApiKey: debounced.apiKey || null,
+      }),
+    enabled: canLoad,
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+
+  const current = typeof inputProps.value === 'string' ? inputProps.value : ''
+  if (!models.data) {
+    return (
+      <TextInput
+        label={t('settings.aiModel')}
+        description={models.isError ? t('settings.modelsFailed') : t('settings.aiModelHint')}
+        placeholder="gpt-4o-mini"
+        readOnly={readOnly}
+        rightSection={models.isFetching ? <Loader size="xs" /> : undefined}
+        {...inputProps}
+      />
+    )
+  }
+
+  // the saved model stays selectable even when the service no longer lists it
+  const data = current && !models.data.models.includes(current) ? [current, ...models.data.models] : models.data.models
+  return (
+    <Select
+      label={t('settings.aiModel')}
+      description={t('settings.aiModelHint')}
+      data={data}
+      searchable
+      clearable
+      nothingFoundMessage={t('common.empty')}
+      readOnly={readOnly}
+      {...inputProps}
+      value={current || null}
+      onChange={(value) => inputProps.onChange(value ?? '')}
+    />
   )
 }

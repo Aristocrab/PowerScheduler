@@ -8,4 +8,9 @@ namespace PowerScheduler.Application.Features.Chat.Interfaces;
 public interface IChatClientFactory
 {
     IChatClient Create(string baseUrl, string apiKey, string model);
+
+    /// <summary>
+    /// The ids of the models the service offers (<c>GET {baseUrl}/models</c>), sorted.
+    /// </summary>
+    Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken);
 }

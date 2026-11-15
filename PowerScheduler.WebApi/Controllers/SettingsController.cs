@@ -44,6 +44,15 @@ public sealed class SettingsController : ControllerBase
         return Ok(await _settingsService.UpdateAiAsync(request, cancellationToken));
     }
 
+    [HttpPost("ai/models")]
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    public async Task<ActionResult<AiModelsResponse>> ListAiModelsAsync(
+        ListAiModelsRequest request,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _settingsService.ListAiModelsAsync(request, cancellationToken));
+    }
+
     /// <summary>
     /// Resets only the generation settings (horizon, slot length, automatic generation, critical cuts).
     /// </summary>

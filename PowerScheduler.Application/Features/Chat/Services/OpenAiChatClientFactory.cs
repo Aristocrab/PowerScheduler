@@ -12,10 +12,15 @@ public sealed class OpenAiChatClientFactory : IChatClientFactory
 {
     public IChatClient Create(string baseUrl, string apiKey, string model)
     {
-        var client = new OpenAIClient(
-            new ApiKeyCredential(apiKey),
-            new OpenAIClientOptions { Endpoint = new Uri(baseUrl) });
-
-        return client.GetChatClient(model).AsIChatClient();
+        return CreateClient(baseUrl, apiKey).GetChatClient(model).AsIChatClient();
     }
+
+    public async Task<IReadOnlyList<string>> ListModelsAsync(string baseUrl, string apiKey, CancellationToken cancellationToken)
+    {
+        var models = await CreateClient(baseUrl, apiKey).GetOpenAIModelClient().GetModelsAsync(cancellationToken);
+        return [.. models.Value.Select(model => model.Id).Order(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    private static OpenAIClient CreateClient(string baseUrl, string apiKey) =>
+        new(new ApiKeyCredential(apiKey), new OpenAIClientOptions { Endpoint = new Uri(baseUrl) });
 }

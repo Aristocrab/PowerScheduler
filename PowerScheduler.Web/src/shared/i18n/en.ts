@@ -193,6 +193,7 @@ export const en: Translation = {
     readOnly: 'Only an administrator can change the AI connection.',
     aiModel: 'Model',
     aiModelHint: 'For example gpt-4o-mini. The model must support function calling.',
+    modelsFailed: 'Could not load the model list; type the name by hand.',
     generation: 'Schedule generation',
     dailyTime: 'Daily generation time (Kyiv)',
     dailyTimeHint: 'At this time the system adds the schedules of the next day. A change of capacity, factors or algorithm rebuilds the future part at once.',

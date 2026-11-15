@@ -17,6 +17,11 @@ public interface ISettingsService
     Task<SettingsResponse> UpdateAiAsync(UpdateAiSettingsRequest request, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Asks the AI service which models it offers.
+    /// </summary>
+    Task<AiModelsResponse> ListAiModelsAsync(ListAiModelsRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Puts the horizon, slot length, automatic generation and critical-cut settings back to their defaults.
     /// </summary>
     Task<SettingsResponse> ResetGenerationDefaultsAsync(CancellationToken cancellationToken);

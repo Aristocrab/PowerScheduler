@@ -318,3 +318,16 @@ body,
 .ps-chat-input .mantine-Input-input {
   background: var(--ps-surface-3);
 }
+
+/* Toasts sit above the chat button; the container itself never swallows clicks, only the toasts do. */
+.mantine-Notifications-root {
+  pointer-events: none;
+}
+
+.mantine-Notifications-root[data-position='bottom-right'] {
+  bottom: 88px;
+}
+
+.mantine-Notifications-root .mantine-Notification-root {
+  pointer-events: auto;
+}
