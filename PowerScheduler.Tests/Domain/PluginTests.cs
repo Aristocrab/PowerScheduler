@@ -84,4 +84,17 @@ public sealed class PluginTests
         plugin.Enable();
         plugin.Enabled.ShouldBeTrue();
     }
+
+    [Fact]
+    public void MarkAwaitingRestart_ClearsLoadedAndErrorButKeepsEnabled()
+    {
+        var plugin = Plugin.Create("acme.dll", "Acme", "1.0", ["f"], []);
+        plugin.MarkFailed("boom");
+
+        plugin.MarkAwaitingRestart();
+
+        plugin.Loaded.ShouldBeFalse();
+        plugin.LoadError.ShouldBeNull();
+        plugin.Enabled.ShouldBeTrue();
+    }
 }

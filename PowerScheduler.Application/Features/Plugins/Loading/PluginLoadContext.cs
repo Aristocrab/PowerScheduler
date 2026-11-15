@@ -17,8 +17,8 @@ public sealed class PluginLoadContext : AssemblyLoadContext
 
     private readonly AssemblyDependencyResolver _resolver;
 
-    public PluginLoadContext(string pluginPath)
-        : base(Path.GetFileNameWithoutExtension(pluginPath))
+    public PluginLoadContext(string pluginPath, bool isCollectible = false)
+        : base(Path.GetFileNameWithoutExtension(pluginPath), isCollectible)
     {
         _resolver = new AssemblyDependencyResolver(pluginPath);
     }

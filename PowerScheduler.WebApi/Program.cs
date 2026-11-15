@@ -45,6 +45,9 @@ builder.Services.AddBuiltInSolvers();
 var pluginsFolder = Path.GetFullPath(
     builder.Configuration["Plugins:Folder"] ?? "plugins",
     builder.Environment.ContentRootPath);
+builder.Services.AddOptions<PluginOptions>()
+    .Bind(builder.Configuration.GetSection(PluginOptions.SectionName))
+    .Configure(options => options.Folder = pluginsFolder);
 builder.Services.AddPlugins(pluginsFolder);
 
 builder.Services.AddSingleton<ICalculationQueue, ChannelCalculationQueue>();

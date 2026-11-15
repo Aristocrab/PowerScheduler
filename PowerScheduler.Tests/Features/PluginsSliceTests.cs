@@ -306,4 +306,92 @@ public sealed class PluginsSliceTests : IDisposable
         response.FactorKeys.ShouldBe(["f"]);
         response.SolverKeys.ShouldBe(["s"]);
     }
+
+    [Fact]
+    public void Inspect_ReadsKeysWithoutLockingTheFile()
+    {
+        var path = CopyHostAssemblyAsPlugin("inspect.dll");
+
+        var plugin = PluginLoader.Inspect(path);
+
+        plugin.Error.ShouldBeNull();
+        plugin.Factors.Select(f => f.Key).ShouldContain(NightHoursFactor.FactorKey);
+        plugin.Solvers.Select(s => s.Key).ShouldContain("weighted-greedy");
+
+        File.Move(path, Path.Combine(_folder, "moved.dll"));
+        File.Exists(Path.Combine(_folder, "moved.dll")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Inspect_ReportsAnErrorForAFileThatIsNotAnAssembly()
+    {
+        var path = Path.Combine(_folder, "broken.tmp");
+        File.WriteAllText(path, "this is not an assembly");
+
+        var plugin = PluginLoader.Inspect(path);
+
+        plugin.Error.ShouldNotBeNull();
+        plugin.Factors.ShouldBeEmpty();
+        plugin.Solvers.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("acme.dll", "acme.dll")]
+    [InlineData("  Acme.Plugin.DLL ", "Acme.Plugin.DLL")]
+    public void FileRules_AcceptPlainDllNames(string input, string expected)
+    {
+        PluginFileRules.TryNormalizeFileName(input, out var normalized, out _).ShouldBeTrue();
+        normalized.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(".dll")]
+    [InlineData("acme.exe")]
+    [InlineData("acme")]
+    [InlineData("..\evil.dll")]
+    [InlineData("../evil.dll")]
+    [InlineData("sub/evil.dll")]
+    public void FileRules_RejectNamesThatAreNotPlainDllNames(string? input)
+    {
+        PluginFileRules.TryNormalizeFileName(input, out var normalized, out var error).ShouldBeFalse();
+        normalized.ShouldBeEmpty();
+        error.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task CopyLimited_CopiesAStreamThatFitsTheLimit()
+    {
+        var destination = Path.Combine(_folder, "copy.tmp");
+        await using var source = new MemoryStream([1, 2, 3, 4]);
+
+        var copied = await PluginFileRules.TryCopyLimitedAsync(source, destination, 4, CancellationToken.None);
+
+        copied.ShouldBeTrue();
+        (await File.ReadAllBytesAsync(destination)).ShouldBe([1, 2, 3, 4]);
+    }
+
+    [Fact]
+    public async Task CopyLimited_RejectsAStreamOverTheLimit()
+    {
+        var destination = Path.Combine(_folder, "big.tmp");
+        await using var source = new MemoryStream([1, 2, 3, 4, 5]);
+
+        var copied = await PluginFileRules.TryCopyLimitedAsync(source, destination, 4, CancellationToken.None);
+
+        copied.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task CopyLimited_RejectsAnEmptyStream()
+    {
+        var destination = Path.Combine(_folder, "empty.tmp");
+        await using var source = new MemoryStream([]);
+
+        var copied = await PluginFileRules.TryCopyLimitedAsync(source, destination, 4, CancellationToken.None);
+
+        copied.ShouldBeFalse();
+    }
 }

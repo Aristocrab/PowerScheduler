@@ -67,6 +67,16 @@ public sealed class Plugin : Entity
         LoadError = Truncate(string.IsNullOrWhiteSpace(error) ? "Plugin failed to load." : error.Trim(), ErrorMaxLength);
     }
 
+    /// <summary>
+    /// The file is stored and was inspected, but plugins are registered once at startup,
+    /// so it is not active until the service restarts.
+    /// </summary>
+    public void MarkAwaitingRestart()
+    {
+        Loaded = false;
+        LoadError = null;
+    }
+
     public void MarkMissing()
     {
         MarkFailed("Plugin file was not found in the plugins folder.");

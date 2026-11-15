@@ -4,6 +4,7 @@ using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Features.Plugins.Dtos;
 using PowerScheduler.Application.Features.Plugins.Services;
 using PowerScheduler.Domain.Enums;
+using PowerScheduler.WebApi.Infrastructure;
 
 namespace PowerScheduler.WebApi.Controllers;
 
@@ -12,11 +13,15 @@ namespace PowerScheduler.WebApi.Controllers;
 [Authorize(Roles = nameof(UserRole.Admin))]
 public sealed class PluginsController : ControllerBase
 {
-    private readonly IPluginsService _pluginsService;
+    private const long MaxRequestBytes = 64L * 1024 * 1024;
 
-    public PluginsController(IPluginsService pluginsService)
+    private readonly IPluginsService _pluginsService;
+    private readonly IPluginUploadService _pluginUploadService;
+
+    public PluginsController(IPluginsService pluginsService, IPluginUploadService pluginUploadService)
     {
         _pluginsService = pluginsService;
+        _pluginUploadService = pluginUploadService;
     }
 
     [HttpGet]
@@ -33,6 +38,23 @@ public sealed class PluginsController : ControllerBase
     {
         var response = await _pluginsService.GetAsync(id, cancellationToken);
         return response is null ? NotFound() : Ok(response);
+    }
+
+    /// <summary>
+    /// Stores a plugin DLL in the plugins folder. Plugins are registered at startup, so it becomes active
+    /// after the next restart.
+    /// </summary>
+    [HttpPost("upload")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxRequestBytes)]
+    public async Task<IActionResult> UploadAsync(IFormFile file, CancellationToken cancellationToken)
+    {
+        await using var content = file.OpenReadStream();
+        var result = await _pluginUploadService.UploadAsync(
+            new UploadPluginRequest { FileName = file.FileName, Content = content },
+            cancellationToken);
+        return result.ToActionResult(this);
     }
 
     [HttpPost("{id:guid}/enable")]

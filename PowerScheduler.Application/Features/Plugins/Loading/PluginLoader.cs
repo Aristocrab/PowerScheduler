@@ -22,15 +22,36 @@ public static class PluginLoader
             .ToList();
     }
 
-    public static LoadedPlugin LoadFile(string path)
+    public static LoadedPlugin LoadFile(string path) => Load(path, inspectOnly: false);
+
+    /// <summary>
+    /// Loads the file only to read what it provides. The assembly is read from a stream, so the file is not
+    /// locked, and its load context is collectible, so the assembly is released once the result is dropped.
+    /// </summary>
+    public static LoadedPlugin Inspect(string path) => Load(path, inspectOnly: true);
+
+    private static LoadedPlugin Load(string path, bool inspectOnly)
     {
         var fileName = Path.GetFileName(path);
         var fallbackName = Path.GetFileNameWithoutExtension(path);
+        PluginLoadContext? inspectContext = null;
 
         try
         {
-            var context = new PluginLoadContext(path);
-            var assembly = context.LoadFromAssemblyPath(Path.GetFullPath(path));
+            var context = new PluginLoadContext(path, isCollectible: inspectOnly);
+            inspectContext = inspectOnly ? context : null;
+
+            Assembly assembly;
+            if (inspectOnly)
+            {
+                using var stream = File.OpenRead(path);
+                assembly = context.LoadFromStream(stream);
+            }
+            else
+            {
+                assembly = context.LoadFromAssemblyPath(Path.GetFullPath(path));
+            }
+
             var assemblyName = assembly.GetName();
             var warnings = new List<string>();
 
@@ -91,6 +112,10 @@ public static class PluginLoader
                 Version = "unknown",
                 Error = ex.GetBaseException().Message
             };
+        }
+        finally
+        {
+            inspectContext?.Unload();
         }
     }
 
