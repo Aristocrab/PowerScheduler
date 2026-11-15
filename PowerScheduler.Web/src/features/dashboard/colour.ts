@@ -3,26 +3,17 @@ export const NO_DATA_GRADIENT: [string, string] = ['#1f1f1f', '#262626']
 /** Separator between adjacent oblasts, same as the canvas so they read as solid tiles. */
 export const MAP_SEPARATOR = '#0d0d0d'
 
-// Low share = deep muted blue, high share = bright blue. Each region is a small blue-to-blue gradient.
-const LOW: [string, string] = ['#1b2a4a', '#27427f']
-const HIGH: [string, string] = ['#2457d6', '#5aa0ff']
+const GREEN_HUE = 130
+const RED_HUE = 0
 
-function hexToRgb(hex: string): [number, number, number] {
-  const value = parseInt(hex.slice(1), 16)
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
-}
-
-function mix(a: string, b: string, amount: number): string {
-  const [ar, ag, ab] = hexToRgb(a)
-  const [br, bg, bb] = hexToRgb(b)
-  const channel = (x: number, y: number) => Math.round(x + (y - x) * amount)
-  return `rgb(${channel(ar, br)} ${channel(ag, bg)} ${channel(ab, bb)})`
-}
-
-/** Gradient start/end colours for the share of queues without power (0..1). */
+/**
+ * Gradient start/end colours for the share of queues without power (0..1): green at 0%, through yellow, to red
+ * at 100%. The hue carries the meaning; each region is only a small gradient (two lightnesses of that hue).
+ */
 export function regionGradient(share: number): [string, string] {
   const amount = Math.min(1, Math.max(0, share))
-  return [mix(LOW[0], HIGH[0], amount), mix(LOW[1], HIGH[1], amount)]
+  const hue = Math.round(GREEN_HUE + (RED_HUE - GREEN_HUE) * amount)
+  return [`hsl(${hue} 62% 34%)`, `hsl(${hue} 68% 46%)`]
 }
 
 export const LEGEND_STOPS = [0, 0.25, 0.5, 0.75, 1] as const
