@@ -2,11 +2,14 @@ using Microsoft.AspNetCore.DataProtection;
 using System.Text.Json.Serialization;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using System.Threading.RateLimiting;
 using NodaTime;
 using NodaTime.Serialization.SystemTextJson;
 using PowerScheduler.Application;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Calculations;
+using PowerScheduler.Application.Features.Chat.Interfaces;
+using PowerScheduler.Application.Features.Chat.Services;
 using PowerScheduler.Application.Features.Calculations.Interfaces;
 using PowerScheduler.Application.Features.Factors;
 using PowerScheduler.Application.Features.Factors.Interfaces;
@@ -18,6 +21,7 @@ using PowerScheduler.Application.Features.Plugins;
 using PowerScheduler.Application.Features.Plugins.Services;
 using PowerScheduler.Application.Features.Regions.Services;
 using PowerScheduler.Application.Features.Users.Services;
+using PowerScheduler.WebApi.Controllers;
 using PowerScheduler.WebApi.Infrastructure;
 using PowerScheduler.WebApi.Infrastructure.Auth;
 using Scalar.AspNetCore;
@@ -50,6 +54,27 @@ var keysFolder = Path.GetFullPath(
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(keysFolder));
 builder.Services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+builder.Services.AddSingleton<IChatClientFactory, OpenAiChatClientFactory>();
+builder.Services.AddScoped<ChatToolsFactory>();
+
+// The chat costs money per message: anonymous visitors get a small quota per address, signed-in users a larger one.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(ChatController.RateLimitPolicy, context =>
+    {
+        var signedIn = context.User.Identity?.IsAuthenticated == true;
+        var key = signedIn
+            ? $"user:{context.User.Identity?.Name}"
+            : $"ip:{context.Connection.RemoteIpAddress}";
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = signedIn ? 30 : 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+    });
+});
 
 builder.Services.AddBuiltInFactors();
 builder.Services.AddBuiltInSolvers();
@@ -154,6 +179,7 @@ app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 app.MapDefaultEndpoints();

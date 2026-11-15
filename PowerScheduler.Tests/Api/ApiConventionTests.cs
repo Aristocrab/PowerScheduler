@@ -42,7 +42,8 @@ public sealed class ApiConventionTests
     public void WriteEndpoints_RequireAuthorization_ExceptLoginAndRefresh()
     {
         var unprotected = Controllers
-            .Where(c => c != typeof(AuthController))
+            // The chat is open to everyone; its tools check the role of the caller themselves.
+            .Where(c => c != typeof(AuthController) && c != typeof(ChatController))
             .SelectMany(c => Actions(c).Where(IsWrite).Select(a => (Controller: c, Action: a)))
             .Where(x => x.Controller.GetCustomAttribute<AuthorizeAttribute>() is null
                         && x.Action.GetCustomAttribute<AuthorizeAttribute>() is null)
