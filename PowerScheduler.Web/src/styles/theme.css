@@ -175,3 +175,56 @@ h2.mantine-Title-root {
   transition: none !important;
   animation: none !important;
 }
+
+/* ---------- scrolling ---------- */
+
+/* The window never scrolls: the header and the left panel stay put and only the page content (main) scrolls. */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+.mantine-AppShell-main {
+  position: fixed;
+  top: var(--app-shell-header-offset, 0px);
+  bottom: 0;
+  inset-inline-start: var(--app-shell-navbar-offset, 0px);
+  inset-inline-end: 0;
+  min-height: 0;
+  padding: var(--app-shell-padding);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A slim scrollbar in the colours of the theme instead of the browser default. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3a3a transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: #3a3a3a;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #525252;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:active {
+  background: var(--ps-accent);
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
