@@ -1,34 +1,27 @@
-import { Alert, Button, Group, Stack, Text } from '@mantine/core'
+import { Alert, Button, Card, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { useRegionMaps } from '@/features/dashboard/api/queries'
+import { regionColour } from '@/features/dashboard/colour'
 import { api } from '@/shared/api/http'
-import type { Schedule, ScheduleStatus, Settings } from '@/shared/api/types'
-import { formatDateTime } from '@/shared/time'
-import { DataTable } from '@/shared/ui/DataTable'
+import type { Settings } from '@/shared/api/types'
+import { QueryState } from '@/shared/ui/QueryState'
 import { notifyError } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
-import { usePageParam } from '@/shared/ui/paging'
-import { RegionSelect } from '@/shared/ui/RegionSelect'
-import { useRegionNames } from '@/shared/ui/regions'
-import { StatusText } from '@/shared/ui/StatusText'
-import { useGenerateSchedules, useScheduleList } from '../api'
+import { useRegions } from '@/shared/ui/regions'
+import { useGenerateSchedules } from '../api'
 
-export function StatusBadge({ status }: { status: ScheduleStatus }) {
-  const { t } = useTranslation()
-  return <StatusText color={status === 'Published' ? 'green' : 'gray'}>{t(`schedules.status.${status}`)}</StatusText>
-}
-
+/** Every region as a card; a click opens that region's schedule for a day. */
 export function SchedulesPage() {
-  const { t, i18n } = useTranslation()
-  const regionName = useRegionNames()
-  const [page, setPage] = usePageParam()
-  const [regionId, setRegionId] = useState<string | null>(null)
-  const list = useScheduleList(page, regionId)
+  const { t } = useTranslation()
+  const regions = useRegions()
+  const maps = useRegionMaps()
   const generate = useGenerateSchedules()
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<Settings>('/api/Settings') })
+
+  const status = new Map((maps.data ?? []).map((m) => [m.regionId, m]))
 
   const runGeneration = () =>
     generate.mutate(undefined, {
@@ -58,31 +51,31 @@ export function SchedulesPage() {
           {t('schedules.autoOff')}
         </Alert>
       )}
-      <Group>
-        <RegionSelect
-          clearable
-          placeholder={t('common.allRegions')}
-          value={regionId}
-          onChange={(value) => {
-            setRegionId(value)
-            setPage(1)
-          }}
-        />
-      </Group>
-      <DataTable
-        query={list}
-        page={page}
-        onPageChange={setPage}
-        rowKey={(s: Schedule) => s.id}
-        columns={[
-          { header: t('common.region'), cell: (s) => <Link to={`/schedules/${s.id}`}>{regionName(s.regionId)}</Link> },
-          {
-            header: t('schedules.period'),
-            cell: (s) => `${formatDateTime(s.startsAt, i18n.language)} — ${formatDateTime(s.endsAt, i18n.language)}`,
-          },
-          { header: t('common.status'), cell: (s) => <StatusBadge status={s.status} /> },
-        ]}
-      />
+      <QueryState query={regions}>
+        {(items) => (
+          <SimpleGrid cols={{ base: 1, xs: 2, md: 3, xl: 4 }} spacing="sm">
+            {items.map((region) => {
+              const map = status.get(region.id)
+              const total = map?.sectors.reduce((sum, s) => sum + s.queues.length, 0) ?? 0
+              const off = map?.queuesWithoutPowerNow ?? 0
+              return (
+                <UnstyledButton key={region.id} component={Link} to={`/schedules/${region.id}`}>
+                  <Card className="ps-region-card">
+                    <Text fw={600}>{region.name}</Text>
+                    <Text size="sm" c="dimmed" mt={4}>
+                      <span
+                        className="ps-dot"
+                        style={{ background: total === 0 ? '#555' : regionColour(off / total) }}
+                      />
+                      {total === 0 ? t('schedules.noQueues') : t('schedules.queuesOffNow', { off, total })}
+                    </Text>
+                  </Card>
+                </UnstyledButton>
+              )
+            })}
+          </SimpleGrid>
+        )}
+      </QueryState>
     </Stack>
   )
 }

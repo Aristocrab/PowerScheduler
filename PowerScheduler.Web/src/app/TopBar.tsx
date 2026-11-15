@@ -47,6 +47,7 @@ export function TopBar() {
 
   const outage = (regions.data ?? []).reduce((sum, r) => sum + outageLoadMw(r), 0)
   const withoutPower = overview.data?.queuesWithoutPowerNow
+  const totalQueues = overview.data?.consumerQueueCount
   const secondsAgo = overview.dataUpdatedAt ? Math.min(99, Math.max(0, Math.round((now - overview.dataUpdatedAt) / 1000))) : null
   const clock = DateTime.fromMillis(now, { zone: ZONE }).toFormat('HH:mm:ss')
 
@@ -63,9 +64,8 @@ export function TopBar() {
       </Group>
 
       <Group gap="xl" wrap="nowrap">
-        <Metric label={t('topbar.withoutPower')} value={withoutPower === undefined ? '—' : String(withoutPower)} tone={withoutPower ? 'alert' : undefined} width={4} />
+        <Metric label={t('topbar.withoutPower')} value={withoutPower === undefined || totalQueues === undefined ? '—' : `${withoutPower}/${totalQueues}`} tone={withoutPower ? 'alert' : undefined} width={8} />
         <Metric label={t('topbar.outageLoad')} value={regions.data ? `${outage.toFixed(1)} ${t('common.mw')}` : '—'} width={12} />
-        <Metric label={t('topbar.publishedSchedules')} value={overview.data ? String(overview.data.publishedScheduleCount) : '—'} width={4} />
       </Group>
 
       <Group gap="sm" wrap="nowrap">

@@ -353,3 +353,124 @@ body,
 .mantine-Notifications-root .mantine-Notification-root {
   pointer-events: auto;
 }
+
+/* ---------- schedules: region cards and the day timeline ---------- */
+
+.ps-region-card {
+  transition: background 0.15s;
+}
+.ps-region-card:hover {
+  background: var(--ps-surface-2) !important;
+}
+.ps-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+
+.ps-tl-scroll {
+  overflow-x: auto;
+}
+/* label column + one time track; the "now" line sits on top of the whole grid */
+.ps-tl {
+  --tl-label: 170px;
+  --tl-row: 30px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tl-label) minmax(560px, 1fr);
+  row-gap: 4px;
+  align-items: center;
+}
+.ps-tl-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-right: 12px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.ps-tl-label > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ps-tl-detail {
+  font-size: 11px;
+  opacity: 0.55;
+}
+.ps-tl-axis {
+  position: relative;
+  height: 18px;
+}
+.ps-tl-tick {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 11px;
+  opacity: 0.6;
+}
+.ps-tl-axis .ps-tl-tick:first-child {
+  transform: none;
+}
+.ps-tl-track {
+  position: relative;
+  height: var(--tl-row);
+  border-radius: 6px;
+  background-color: var(--ps-surface-2);
+  /* one faint line per hour */
+  background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: calc(100% / var(--hours)) 100%;
+}
+.ps-tl-bar {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  min-width: 3px;
+  border-radius: 4px;
+  background: var(--ps-accent);
+}
+.ps-tl-bar-critical {
+  background: #ff3333;
+}
+.ps-tl-total-gap {
+  margin-top: 10px;
+}
+.ps-tl-total {
+  background-image: none;
+  overflow: hidden;
+}
+.ps-tl-cell {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #f7882a;
+  border-right: 1px solid var(--ps-surface-2);
+}
+.ps-tl-now-wrap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--tl-label);
+  right: 0;
+  pointer-events: none;
+}
+.ps-tl-now {
+  position: absolute;
+  top: 18px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #2eaa4f;
+}
+.ps-tl-now > span {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: #2eaa4f;
+  color: #0d0d0d;
+}

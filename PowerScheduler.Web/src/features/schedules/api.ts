@@ -1,21 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { POLL_INTERVAL_MS } from '@/shared/api/queryClient'
 import { api } from '@/shared/api/http'
 import type { PagedResult, Schedule, ScheduleDetails } from '@/shared/api/types'
-import { PAGE_SIZE } from '@/shared/ui/paging'
 
 // Schedules are built by the generator; the UI reads them and can ask the generator to run now.
 
-export function useScheduleList(page: number, regionId: string | null) {
+/** The daily schedules of one region, newest first (one per day, so a hundred covers months). */
+export function useRegionSchedules(regionId: string) {
   return useQuery({
-    queryKey: ['schedules', 'list', page, regionId],
-    queryFn: () => api.get<PagedResult<Schedule>>('/api/Schedules', { page, pageSize: PAGE_SIZE, regionId }),
+    queryKey: ['schedules', 'region', regionId],
+    queryFn: async () =>
+      (await api.get<PagedResult<Schedule>>('/api/Schedules', { regionId, page: 1, pageSize: 100 })).items,
+    refetchInterval: POLL_INTERVAL_MS,
   })
 }
 
-export function useSchedule(id: string) {
+export function useSchedule(id: string | null) {
   return useQuery({
     queryKey: ['schedules', 'details', id],
     queryFn: () => api.get<ScheduleDetails>(`/api/Schedules/${id}`),
+    enabled: id !== null,
+    refetchInterval: POLL_INTERVAL_MS,
   })
 }
 

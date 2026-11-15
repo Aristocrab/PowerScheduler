@@ -65,7 +65,6 @@ export interface Overview {
   regionCount: number
   gridSectorCount: number
   consumerQueueCount: number
-  publishedScheduleCount: number
   queuesWithoutPowerNow: number
   enabledFactorCount: number
   availableSolverCount: number

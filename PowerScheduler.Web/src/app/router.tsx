@@ -23,9 +23,9 @@ export const router = createBrowserRouter([
             }),
           },
           {
-            path: 'schedules/:id',
+            path: 'schedules/:regionId',
             lazy: async () => ({
-              Component: (await import('@/features/schedules/components/ScheduleDetailPage')).ScheduleDetailPage,
+              Component: (await import('@/features/schedules/components/RegionSchedulePage')).RegionSchedulePage,
             }),
           },
           {

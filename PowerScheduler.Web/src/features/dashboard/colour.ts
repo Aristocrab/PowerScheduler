@@ -2,8 +2,17 @@
 export const NO_DATA_FILL = '#1f1f1f'
 /** Separator between adjacent oblasts, same as the canvas so they read as solid tiles. */
 export const MAP_SEPARATOR = '#0d0d0d'
-/** Outline of the selected region. */
+/** Outline of a selected region that has no data (it has no colour to darken). */
 export const SELECTED_STROKE = '#0092CC'
+
+/** The same colour, darker: the outline of the selected region. */
+export function darken(hex: string, factor = 0.55): string {
+  const channel = (start: number) =>
+    Math.round(parseInt(hex.slice(start, start + 2), 16) * factor)
+      .toString(16)
+      .padStart(2, '0')
+  return `#${channel(1)}${channel(3)}${channel(5)}`
+}
 
 /**
  * The map uses exactly these five colours, in steps and never blended: the share of queues without power

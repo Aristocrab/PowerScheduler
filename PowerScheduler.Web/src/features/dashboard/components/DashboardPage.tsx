@@ -52,7 +52,6 @@ export function DashboardPage() {
               {(data) => (
                 <Group grow gap="sm" align="stretch">
                   <Kpi label={t('dashboard.queuesWithoutPower')} value={data.queuesWithoutPowerNow} accent />
-                  <Kpi label={t('topbar.publishedSchedules')} value={data.publishedScheduleCount} />
                   <Kpi label={t('dashboard.regions')} value={data.regionCount} />
                   <Kpi label={t('dashboard.queues')} value={data.consumerQueueCount} />
                 </Group>
