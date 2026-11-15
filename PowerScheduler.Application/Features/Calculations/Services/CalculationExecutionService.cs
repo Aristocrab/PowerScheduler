@@ -305,45 +305,73 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
             .GroupBy(f => f.Key)
             .ToDictionary(g => g.Key, g => g.First());
 
+        // Factors do not depend on each other and some wait for a web service, so they run side by side.
+        // Results are collected in the order of the weights, so scores and warnings stay deterministic.
+        var zone = DateTimeZoneProviders.Tzdb[TimeZoneId];
+        var evaluations = weights
+            .Where(f => !disabledFactorKeys.Contains(f.Key))
+            .Select(factor => EvaluateFactorAsync(factor, implementations, region, zone, period, slots, cancellationToken))
+            .ToList();
+        var results = await Task.WhenAll(evaluations);
+
         var scores = new List<WeightedFactorScores>();
-        foreach (var factor in weights.Where(f => !disabledFactorKeys.Contains(f.Key)))
+        foreach (var (score, warning) in results)
         {
-            if (!implementations.TryGetValue(factor.Key, out var implementation))
+            if (score is not null)
             {
-                warnings.Add($"Factor '{factor.Key}' is not available and was ignored.");
-                continue;
+                scores.Add(score);
             }
 
-            // Every factor gets its own logger (category Plugin.<key>) and the guarded HTTP client for plugins.
-            var context = new FactorContext
+            if (warning is not null)
             {
-                RegionId = region.Id,
-                RegionCode = region.Code,
-                TimeZone = DateTimeZoneProviders.Tzdb[TimeZoneId],
-                Period = period,
-                Slots = slots,
-                Logger = _loggerFactory.CreateLogger($"Plugin.{factor.Key}"),
-                Http = _httpClients.CreateClient(PluginHttp.ClientName)
-            };
-
-            try
-            {
-                var result = await implementation.EvaluateAsync(context, cancellationToken);
-                scores.Add(new WeightedFactorScores
-                {
-                    FactorKey = factor.Key,
-                    Weight = factor.Weight.Value,
-                    Scores = result.Scores
-                });
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.LogWarning(ex, "Factor {FactorKey} failed during a calculation", factor.Key);
-                warnings.Add($"Factor '{factor.Key}' failed and was ignored.");
+                warnings.Add(warning);
             }
         }
 
         return scores;
+    }
+
+    private async Task<(WeightedFactorScores? Scores, string? Warning)> EvaluateFactorAsync(
+        Factor factor,
+        IReadOnlyDictionary<string, IScheduleFactor> implementations,
+        Region region,
+        DateTimeZone zone,
+        Interval period,
+        IReadOnlyList<SlotDescriptor> slots,
+        CancellationToken cancellationToken)
+    {
+        if (!implementations.TryGetValue(factor.Key, out var implementation))
+        {
+            return (null, $"Factor '{factor.Key}' is not available and was ignored.");
+        }
+
+        // Every factor gets its own logger (category Plugin.<key>) and the guarded HTTP client for plugins.
+        var context = new FactorContext
+        {
+            RegionId = region.Id,
+            RegionCode = region.Code,
+            TimeZone = zone,
+            Period = period,
+            Slots = slots,
+            Logger = _loggerFactory.CreateLogger($"Plugin.{factor.Key}"),
+            Http = _httpClients.CreateClient(PluginHttp.ClientName)
+        };
+
+        try
+        {
+            var result = await implementation.EvaluateAsync(context, cancellationToken);
+            return (new WeightedFactorScores
+            {
+                FactorKey = factor.Key,
+                Weight = factor.Weight.Value,
+                Scores = result.Scores
+            }, null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Factor {FactorKey} failed during a calculation", factor.Key);
+            return (null, $"Factor '{factor.Key}' failed and was ignored.");
+        }
     }
 
     private sealed class DayRange

@@ -399,6 +399,8 @@ namespace PowerScheduler.Application.Database.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("EndsAt");
+
                     b.HasIndex("GridSectorId");
 
                     b.HasIndex("QueueId");

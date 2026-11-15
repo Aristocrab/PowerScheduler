@@ -23,6 +23,8 @@ using PowerScheduler.Application.Features.GridSectors.Services;
 using PowerScheduler.Application.Features.Overview.Dtos;
 using PowerScheduler.Application.Features.Overview.Services;
 using PowerScheduler.Application.Features.Plugins.Services;
+using PowerScheduler.Application.Features.Regions.Dtos;
+using PowerScheduler.Application.Features.Regions.Services;
 using PowerScheduler.Application.Features.Schedules.Services;
 using PowerScheduler.Application.Features.Settings.Dtos;
 using PowerScheduler.Application.Features.Settings.Services;
@@ -42,6 +44,7 @@ public sealed class ChatToolsFactory
     private const int PageSize = 100;
 
     private readonly IOverviewService _overview;
+    private readonly IRegionsService _regions;
     private readonly ISchedulesService _schedules;
     private readonly ICapacityService _capacity;
     private readonly IFactorsService _factors;
@@ -58,6 +61,7 @@ public sealed class ChatToolsFactory
 
     public ChatToolsFactory(
         IOverviewService overview,
+        IRegionsService regions,
         ISchedulesService schedules,
         ICapacityService capacity,
         IFactorsService factors,
@@ -73,6 +77,7 @@ public sealed class ChatToolsFactory
         ILogger<ChatToolsFactory> logger)
     {
         _overview = overview;
+        _regions = regions;
         _schedules = schedules;
         _capacity = capacity;
         _factors = factors;
@@ -352,15 +357,12 @@ public sealed class ChatToolsFactory
         CancellationToken cancellationToken)
     {
         Guid? regionId = null;
-        var names = new Dictionary<Guid, string>();
-        foreach (var item in await LoadMapAsync(cancellationToken))
-        {
-            names[item.RegionId] = item.Name;
-        }
+        var all = await LoadRegionsAsync(cancellationToken);
+        var names = all.ToDictionary(item => item.Id, item => item.Name);
 
         if (!string.IsNullOrWhiteSpace(region))
         {
-            regionId = (await FindRegionAsync(region, cancellationToken)).RegionId;
+            regionId = FindRegion(all, region).Id;
         }
 
         var page = await _calculations.GetListAsync(regionId, null, 1, Math.Clamp(limit ?? 10, 1, 20), cancellationToken);
@@ -390,11 +392,11 @@ public sealed class ChatToolsFactory
         [Description("The capacity in MW (0 or more); null clears it.")] decimal? capacityMw,
         CancellationToken cancellationToken)
     {
-        var found = await FindRegionAsync(region, cancellationToken);
+        var found = FindRegion(await LoadRegionsAsync(cancellationToken), region);
         var request = new UpdateRegionCapacityRequest { CapacityMw = capacityMw };
         await ValidateAsync(request, cancellationToken);
 
-        var updated = await _capacity.UpdateAsync(found.RegionId, request, cancellationToken)
+        var updated = await _capacity.UpdateAsync(found.Id, request, cancellationToken)
             ?? throw new DomainException("The region was not found.");
         return new { ok = true, region = updated.Name, capacityMw = updated.CapacityMw, deficitMw = updated.DeficitMw };
     }
@@ -480,8 +482,8 @@ public sealed class ChatToolsFactory
         [Description("The sector capacity in MW.")] decimal capacityMw,
         CancellationToken cancellationToken)
     {
-        var found = await FindRegionAsync(region, cancellationToken);
-        var request = new CreateGridSectorRequest { RegionId = found.RegionId, Name = name, CapacityMw = capacityMw };
+        var found = FindRegion(await LoadRegionsAsync(cancellationToken), region);
+        var request = new CreateGridSectorRequest { RegionId = found.Id, Name = name, CapacityMw = capacityMw };
         await ValidateAsync(request, cancellationToken);
 
         var created = await _sectors.CreateAsync(request, cancellationToken);
@@ -648,9 +650,27 @@ public sealed class ChatToolsFactory
         return page.Items;
     }
 
+    /// <summary>
+    /// Only names and codes: matching a region by name must not load every queue and slot of every region.
+    /// </summary>
+    private async Task<IReadOnlyList<RegionResponse>> LoadRegionsAsync(CancellationToken cancellationToken)
+    {
+        var page = await _regions.GetListAsync(1, PageSize, cancellationToken);
+        return page.Items;
+    }
+
+    /// <summary>
+    /// The region with its sectors, queues and outage state, loaded for that one region only.
+    /// </summary>
     private async Task<RegionMapResponse> FindRegionAsync(string text, CancellationToken cancellationToken)
     {
-        var regions = await LoadMapAsync(cancellationToken);
+        var found = FindRegion(await LoadRegionsAsync(cancellationToken), text);
+        return await _overview.GetRegionMapAsync(found.Id, cancellationToken)
+            ?? throw new DomainException("The region was not found.");
+    }
+
+    private static RegionResponse FindRegion(IReadOnlyList<RegionResponse> regions, string text)
+    {
         var wanted = Normalize(text);
 
         var matches = regions.Where(region => Normalize(region.Name) == wanted || Normalize(region.Code) == wanted).ToList();

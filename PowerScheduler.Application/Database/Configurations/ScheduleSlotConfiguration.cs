@@ -16,5 +16,7 @@ public sealed class ScheduleSlotConfiguration : IEntityTypeConfiguration<Schedul
         builder.HasIndex(s => new { s.ScheduleId, s.QueueId });
         builder.HasIndex(s => s.QueueId);
         builder.HasIndex(s => s.GridSectorId);
+        // The public map and overview ask for slots that have not ended yet.
+        builder.HasIndex(s => s.EndsAt);
     }
 }

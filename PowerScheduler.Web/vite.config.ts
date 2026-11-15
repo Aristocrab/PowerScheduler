@@ -11,6 +11,20 @@ const apiTarget =
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  build: {
+    rollupOptions: {
+      output: {
+        // Libraries change rarely, so they get their own files and stay cached across releases of the app code.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('@mantine') || id.includes('@floating-ui')) return 'mantine'
+          if (id.includes('react-markdown') || id.includes('remark') || id.includes('micromark') || id.includes('mdast') || id.includes('unified')) return 'markdown'
+          if (id.includes('@tanstack')) return 'query'
+          return undefined
+        },
+      },
+    },
+  },
   server: {
     port: Number(process.env.PORT) || 5173,
     // ngrok tunnels send their own host name, which Vite would otherwise refuse.

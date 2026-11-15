@@ -47,7 +47,18 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddJwtAuthentication(builder.Configuration);
 
 builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection(WeatherOptions.SectionName));
-builder.Services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<OpenMeteoWeatherProvider>();
+builder.Services.AddTransient<IWeatherProvider>(services => new CachingWeatherProvider(
+    services.GetRequiredService<OpenMeteoWeatherProvider>(),
+    services.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>()));
+
+// JSON answers shrink a lot; the chat stream (text/event-stream) is left out because compression would buffer it.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.MimeTypes = ["application/json", "application/problem+json"];
+});
 
 // What plugins get as FactorContext.Http: public addresses only, 10 s per request, 1 MB per response.
 builder.Services.AddHttpClient(PluginHttp.ClientName, client =>
@@ -176,6 +187,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.UseExceptionHandler();
+app.UseResponseCompression();
 app.UseSerilogRequestLogging();
 
 if (app.Environment.IsDevelopment())

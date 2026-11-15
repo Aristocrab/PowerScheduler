@@ -1,21 +1,11 @@
 import { createBrowserRouter } from 'react-router'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { AlgorithmsPage } from '@/features/algorithms/AlgorithmsPage'
-import { CalculationsPage } from '@/features/calculations/CalculationsPage'
-import { CapacityPage } from '@/features/capacity/CapacityPage'
 import { DashboardPage } from '@/features/dashboard/components/DashboardPage'
-import { FactorsPage } from '@/features/factors/FactorsPage'
-import { PluginsPage } from '@/features/plugins/PluginsPage'
-import { RegionDetailPage } from '@/features/regions/components/RegionDetailPage'
-import { RegionsPage } from '@/features/regions/components/RegionsPage'
-import { ScheduleDetailPage } from '@/features/schedules/components/ScheduleDetailPage'
-import { SchedulesPage } from '@/features/schedules/components/SchedulesPage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
-import { UsersPage } from '@/features/users/UsersPage'
 import { NotFoundPage, RouteErrorPage } from './ErrorPages'
 import { RequireAccess } from './RequireAccess'
 import { Shell } from './Shell'
 
+// The landing page and the login stay in the first download; every other page is fetched when it is opened.
 export const router = createBrowserRouter([
   {
     element: <Shell />,
@@ -26,22 +16,65 @@ export const router = createBrowserRouter([
       {
         element: <RequireAccess access="moderator" />,
         children: [
-          { path: 'schedules', element: <SchedulesPage /> },
-          { path: 'schedules/:id', element: <ScheduleDetailPage /> },
-          { path: 'calculations', element: <CalculationsPage /> },
-          { path: 'factors', element: <FactorsPage /> },
-          { path: 'algorithms', element: <AlgorithmsPage /> },
-          { path: 'capacity', element: <CapacityPage /> },
-          { path: 'settings', element: <SettingsPage /> },
+          {
+            path: 'schedules',
+            lazy: async () => ({
+              Component: (await import('@/features/schedules/components/SchedulesPage')).SchedulesPage,
+            }),
+          },
+          {
+            path: 'schedules/:id',
+            lazy: async () => ({
+              Component: (await import('@/features/schedules/components/ScheduleDetailPage')).ScheduleDetailPage,
+            }),
+          },
+          {
+            path: 'calculations',
+            lazy: async () => ({
+              Component: (await import('@/features/calculations/CalculationsPage')).CalculationsPage,
+            }),
+          },
+          {
+            path: 'factors',
+            lazy: async () => ({ Component: (await import('@/features/factors/FactorsPage')).FactorsPage }),
+          },
+          {
+            path: 'algorithms',
+            lazy: async () => ({ Component: (await import('@/features/algorithms/AlgorithmsPage')).AlgorithmsPage }),
+          },
+          {
+            path: 'capacity',
+            lazy: async () => ({ Component: (await import('@/features/capacity/CapacityPage')).CapacityPage }),
+          },
+          {
+            path: 'settings',
+            lazy: async () => ({ Component: (await import('@/features/settings/SettingsPage')).SettingsPage }),
+          },
         ],
       },
       {
         element: <RequireAccess access="admin" />,
         children: [
-          { path: 'regions', element: <RegionsPage /> },
-          { path: 'regions/:id', element: <RegionDetailPage /> },
-          { path: 'plugins', element: <PluginsPage /> },
-          { path: 'users', element: <UsersPage /> },
+          {
+            path: 'regions',
+            lazy: async () => ({
+              Component: (await import('@/features/regions/components/RegionsPage')).RegionsPage,
+            }),
+          },
+          {
+            path: 'regions/:id',
+            lazy: async () => ({
+              Component: (await import('@/features/regions/components/RegionDetailPage')).RegionDetailPage,
+            }),
+          },
+          {
+            path: 'plugins',
+            lazy: async () => ({ Component: (await import('@/features/plugins/PluginsPage')).PluginsPage }),
+          },
+          {
+            path: 'users',
+            lazy: async () => ({ Component: (await import('@/features/users/UsersPage')).UsersPage }),
+          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

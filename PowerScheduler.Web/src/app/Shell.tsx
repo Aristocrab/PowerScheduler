@@ -1,11 +1,13 @@
 import { AppShell, NavLink } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useSession } from '@/shared/auth/session'
-import { ChatWidget } from '@/features/chat/ChatWidget'
 import { visibleNav } from './nav'
 import { TopBar } from './TopBar'
+
+// The chat (with its Markdown renderer) is the heaviest part and is not needed to show the first page.
+const ChatWidget = lazy(async () => ({ default: (await import('@/features/chat/ChatWidget')).ChatWidget }))
 
 const SIDEBAR_WIDTH = 220
 
@@ -61,7 +63,9 @@ export function Shell() {
       <AppShell.Main>
         <Outlet />
       </AppShell.Main>
-      <ChatWidget />
+      <Suspense fallback={null}>
+        <ChatWidget />
+      </Suspense>
     </AppShell>
   )
 }
