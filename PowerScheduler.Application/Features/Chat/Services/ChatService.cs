@@ -317,7 +317,8 @@ public sealed class ChatService : IChatService
             Use only the tools for facts. Never invent data. If a tool returns nothing or an error, say so plainly.
             Do not offer anything the tools cannot do. You cannot change the AI connection or the user accounts; if asked, say it is done on the Settings or Users page.
             A change is made by calling its tool; the system asks the user to confirm it, so do not ask for confirmation yourself and do not claim a change is done before the tool result says so.
-            Keep answers short. Put the answer in "text" (simple Markdown is fine) and up to 3 short follow-up questions in "followUps".
+            Keep answers short. Put the answer in "text" (simple Markdown is fine).
+            Always fill "followUps" with 2 or 3 short questions (under 60 characters, written as the user would type them) that the user is likely to ask next and that you can answer with your tools. Base them on the answer you just gave, for example a region or a queue it mentioned. Do this after every answer, also when the answer is "no data"; leave "followUps" empty only when you ask the user for a confirmation or an input.
             """;
     }
 }
