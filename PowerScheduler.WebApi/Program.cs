@@ -114,6 +114,17 @@ await using (var scope = app.Services.CreateAsyncScope())
         app.Logger.LogInformation("Added {Count} default region(s)", addedRegions);
     }
 
+    // Development convenience: regions without queues get demo queues and a capacity (Seed:DemoData).
+    if (app.Configuration.GetValue<bool>("Seed:DemoData"))
+    {
+        var seededRegions = await scope.ServiceProvider.GetRequiredService<IDemoDataService>()
+            .EnsureDemoDataAsync(CancellationToken.None);
+        if (seededRegions > 0)
+        {
+            app.Logger.LogInformation("Seeded demo queues and capacity for {Count} region(s)", seededRegions);
+        }
+    }
+
     var factorsService = scope.ServiceProvider.GetRequiredService<IFactorsService>();
     var addedFactors = await factorsService.SyncRegisteredFactorsAsync(CancellationToken.None);
     if (addedFactors > 0)
