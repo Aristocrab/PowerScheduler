@@ -2,7 +2,7 @@ import { Box, Group, Paper, Text } from '@mantine/core'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RegionMap } from '@/shared/api/types'
-import { LEGEND_STOPS, MAP_SEPARATOR, NO_DATA_GRADIENT, regionGradient } from '../colour'
+import { LEGEND_STOPS, MAP_SEPARATOR, NO_DATA_GRADIENT, regionGradient, SELECTED_STROKE } from '../colour'
 import { joinRegions, normalizeRegionCode, outageLoadMw, outageShare, totalQueues } from '../regionCode'
 import { MAP_HEIGHT, MAP_WIDTH, SHAPES } from '../shapes'
 
@@ -51,7 +51,7 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
               key={code}
               d={shape.path}
               fill={`url(#${fillId(code)})`}
-              stroke={isSelected ? '#bfdbfe' : MAP_SEPARATOR}
+              stroke={isSelected ? SELECTED_STROKE : MAP_SEPARATOR}
               strokeWidth={isSelected ? 2 : 1.2}
               strokeLinejoin="round"
               style={{ cursor: entry ? 'pointer' : 'default', transition: 'stroke 150ms', outline: 'none' }}
