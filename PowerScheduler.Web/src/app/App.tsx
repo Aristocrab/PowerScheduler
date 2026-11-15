@@ -1,4 +1,4 @@
-import { ColorSchemeScript, MantineProvider } from '@mantine/core'
+import { MantineProvider } from '@mantine/core'
 import { ModalsProvider } from '@mantine/modals'
 import { Notifications } from '@mantine/notifications'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -16,7 +16,6 @@ export function App() {
 
   return (
     <>
-      <ColorSchemeScript defaultColorScheme="dark" />
       <MantineProvider theme={theme} defaultColorScheme="dark">
         <ModalsProvider>
           <QueryClientProvider client={queryClient}>
