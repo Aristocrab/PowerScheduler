@@ -7,8 +7,8 @@
   --ps-surface-2: #222222;
   --ps-surface-3: #2a2a2a;
   --ps-mono: 'Geist Mono Variable', ui-monospace, monospace;
-  /* Newsreader has no Cyrillic: Ukrainian headers fall back to Geist Bold per glyph. */
-  --ps-heading: 'Newsreader Variable', 'Geist Variable', system-ui, sans-serif;
+  /* Prata: Latin + Cyrillic, a single weight (400) so headers never use synthetic bold. */
+  --ps-heading: 'Prata', 'Geist Variable', system-ui, serif;
 }
 
 /* ---------- dark (default) ---------- */
@@ -81,7 +81,7 @@
 
 /* ---------- both schemes ---------- */
 
-/* Headers: Newsreader (Latin) with Geist Bold fallback (Cyrillic). */
+/* Headers: Prata (single weight, no bold). */
 h1,
 h2,
 h3,
@@ -91,8 +91,8 @@ h4,
 .mantine-Modal-title,
 .ps-heading {
   font-family: var(--ps-heading);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
 /* Active sidebar item: soft blue pill with a blue marker. */
@@ -117,7 +117,7 @@ h4,
 
 .ps-wordmark {
   font-family: var(--ps-heading);
-  font-weight: 700;
+  font-weight: 400;
   font-size: 0.78rem;
   letter-spacing: 0.26em;
   text-transform: uppercase;
