@@ -25,6 +25,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange }: Pro
     <QueryState query={query}>
       {(data) => {
         // The pager sits on the left, both above and below the table, and only when there is more than one page.
+        // Its gap to the table is half of what it was, and the same space is kept on its other side.
         const pager =
           data.totalPages > 1 ? (
             <Group justify="flex-start">
@@ -34,7 +35,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange }: Pro
 
         return (
           <>
-            {pager && <div style={{ marginBottom: 'var(--mantine-spacing-sm)' }}>{pager}</div>}
+            {pager && <div style={{ margin: 'calc(var(--mantine-spacing-sm) / 2) 0' }}>{pager}</div>}
             {data.items.length === 0 ? (
               <Center py="xl">
                 <Text c="dimmed">{t('common.empty')}</Text>
@@ -63,7 +64,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange }: Pro
                 </Table>
               </Table.ScrollContainer>
             )}
-            {pager && <div style={{ marginTop: 'var(--mantine-spacing-md)' }}>{pager}</div>}
+            {pager && <div style={{ margin: 'calc(var(--mantine-spacing-md) / 2) 0' }}>{pager}</div>}
           </>
         )
       }}
