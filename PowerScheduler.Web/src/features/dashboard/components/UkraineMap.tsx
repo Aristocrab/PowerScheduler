@@ -1,8 +1,8 @@
 import { Box, Group, Paper, Text } from '@mantine/core'
-import { useId, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RegionMap } from '@/shared/api/types'
-import { LEGEND_STOPS, MAP_SEPARATOR, NO_DATA_GRADIENT, regionGradient, SELECTED_STROKE } from '../colour'
+import { BANDS, MAP_SEPARATOR, NO_DATA_FILL, regionColour, SELECTED_STROKE } from '../colour'
 import { joinRegions, normalizeRegionCode, outageLoadMw, outageShare, totalQueues } from '../regionCode'
 import { MAP_HEIGHT, MAP_WIDTH, SHAPES } from '../shapes'
 
@@ -14,11 +14,9 @@ interface Props {
 
 export function UkraineMap({ regions, selectedId, onSelect }: Props) {
   const { t } = useTranslation()
-  const uid = useId()
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const { matched } = useMemo(() => joinRegions(regions, SHAPES), [regions])
   const hovered = regions.find((r) => r.regionId === hoveredId) ?? null
-  const fillId =(code: string) => `${uid}-fill-${normalizeRegionCode(code)}`
 
   // The selected region is drawn last so its outline is not covered by its neighbours.
   const ordered = [...SHAPES].sort((a, b) => {
@@ -29,20 +27,6 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
   return (
     <Box pos="relative">
       <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img" aria-label={t('dashboard.regions')} style={{ width: '100%', height: 'auto' }}>
-        <defs>
-          {/* one small blue-to-blue gradient per oblast */}
-          {SHAPES.map(({ code }) => {
-            const entry = matched.get(normalizeRegionCode(code))
-            const [from, to] = entry ? regionGradient(outageShare(entry.region)) : NO_DATA_GRADIENT
-            return (
-              <linearGradient key={code} id={fillId(code)} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor={from} />
-                <stop offset="100%" stopColor={to} />
-              </linearGradient>
-            )
-          })}
-        </defs>
-
         {ordered.map(({ code, shape }) => {
           const entry = matched.get(normalizeRegionCode(code))
           const isSelected = entry !== undefined && entry.region.regionId === selectedId
@@ -50,11 +34,11 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
             <path
               key={code}
               d={shape.path}
-              fill={`url(#${fillId(code)})`}
+              fill={entry ? regionColour(outageShare(entry.region)) : NO_DATA_FILL}
               stroke={isSelected ? SELECTED_STROKE : MAP_SEPARATOR}
               strokeWidth={isSelected ? 2 : 1.2}
               strokeLinejoin="round"
-              style={{ cursor: entry ? 'pointer' : 'default', transition: 'stroke 150ms', outline: 'none' }}
+              style={{ cursor: entry ? 'pointer' : 'default', outline: 'none' }}
               onMouseEnter={() => entry && setHoveredId(entry.region.regionId)}
               onMouseLeave={() => setHoveredId(null)}
               onClick={() => entry && onSelect(entry.region.regionId)}
@@ -87,10 +71,9 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
         <Text size="xs" c="dimmed">
           {t('dashboard.legend')}
         </Text>
-        {LEGEND_STOPS.map((stop) => {
-          const [from, to] = regionGradient(stop)
-          return <Box key={stop} style={{ width: 22, height: 8, borderRadius: 4, background: `linear-gradient(135deg, ${from}, ${to})` }} />
-        })}
+        {BANDS.map((band) => (
+          <Box key={band.colour} title={band.label} style={{ width: 22, height: 8, borderRadius: 4, background: band.colour }} />
+        ))}
         <Text size="xs" c="dimmed" className="ps-mono">
           0 → 100%
         </Text>
