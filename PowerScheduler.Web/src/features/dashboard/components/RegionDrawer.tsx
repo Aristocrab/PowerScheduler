@@ -1,4 +1,4 @@
-import { Badge, Drawer, Group, Progress, Stack, Table, Text } from '@mantine/core'
+import { Badge, Drawer, Group, Progress, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import type { RegionMap } from '@/shared/api/types'
 import { formatTime } from '@/shared/time'
@@ -15,7 +15,7 @@ export function RegionDrawer({ region, onClose }: Props) {
   return (
     <Drawer opened={region !== null} onClose={onClose} position="right" size="lg" title={region?.name}>
       {region && (
-        <Stack gap="md">
+        <Stack gap="lg">
           <Group gap="xl">
             <Stat label={t('dashboard.queuesWithoutPower')} value={`${region.queuesWithoutPowerNow} / ${totalQueues(region)}`} />
             <Stat label={t('dashboard.outageLoadMw')} value={outageLoadMw(region).toFixed(1)} />
@@ -27,39 +27,37 @@ export function RegionDrawer({ region, onClose }: Props) {
             return (
               <Stack key={sector.id} gap="xs">
                 <Group justify="space-between">
-                  <Text fw={600}>{sector.name}</Text>
-                  <Text size="sm" c="dimmed">
+                  <Text fw={500}>{sector.name}</Text>
+                  <Text size="sm" c="dimmed" className="ps-mono">
                     {t('dashboard.drawer.outageLoad')} {Number(sector.outageLoadMw).toFixed(1)} / {Number(sector.capacityMw).toFixed(1)} {t('common.mw')}
                   </Text>
                 </Group>
-                <Progress value={percent} color={percent > 50 ? 'red' : 'yellow'} size="sm" />
-                <Table withRowBorders={false} verticalSpacing={4}>
-                  <Table.Tbody>
-                    {sector.queues.map((queue) => (
-                      <Table.Tr key={queue.queueId}>
-                        <Table.Td w={40}>#{queue.number}</Table.Td>
-                        <Table.Td>{queue.name}</Table.Td>
-                        <Table.Td>
-                          <Badge variant="light" color={queue.isOutageNow ? 'red' : 'green'}>
-                            {queue.isOutageNow ? t('dashboard.drawer.withoutPower') : t('dashboard.drawer.noOutage')}
-                          </Badge>
-                        </Table.Td>
-                        <Table.Td>
-                          <Text size="xs" c="dimmed">
-                            {queue.isOutageNow && queue.currentOutageEndsAt
-                              ? t('dashboard.drawer.outageEnds', { time: formatTime(queue.currentOutageEndsAt, i18n.language) })
-                              : queue.nextOutageStartsAt
-                                ? t('dashboard.drawer.nextOutage', { time: formatTime(queue.nextOutageStartsAt, i18n.language) })
-                                : ''}
-                          </Text>
-                        </Table.Td>
-                        <Table.Td ta="right">
-                          {Number(queue.loadMw).toFixed(1)} {t('common.mw')}
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
+                <Progress value={percent} color="ember" size="xs" />
+                <Stack gap={6}>
+                  {sector.queues.map((queue) => (
+                    <div key={queue.queueId} className="ps-pill">
+                      <Text size="sm" c="dimmed" className="ps-mono" w={34}>
+                        #{queue.number}
+                      </Text>
+                      <Text size="sm" flex={1}>
+                        {queue.name}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {queue.isOutageNow && queue.currentOutageEndsAt
+                          ? t('dashboard.drawer.outageEnds', { time: formatTime(queue.currentOutageEndsAt, i18n.language) })
+                          : queue.nextOutageStartsAt
+                            ? t('dashboard.drawer.nextOutage', { time: formatTime(queue.nextOutageStartsAt, i18n.language) })
+                            : ''}
+                      </Text>
+                      <Badge variant="light" color={queue.isOutageNow ? 'ember' : 'green'}>
+                        {queue.isOutageNow ? t('dashboard.drawer.withoutPower') : t('dashboard.drawer.noOutage')}
+                      </Badge>
+                      <Text size="sm" className="ps-mono" w={72} ta="right">
+                        {Number(queue.loadMw).toFixed(1)} {t('common.mw')}
+                      </Text>
+                    </div>
+                  ))}
+                </Stack>
               </Stack>
             )
           })}
@@ -75,7 +73,7 @@ function Stat({ label, value }: { label: string; value: string }) {
       <Text size="xs" c="dimmed">
         {label}
       </Text>
-      <Text fw={700} size="xl">
+      <Text className="ps-kpi-value" fz="1.9rem">
         {value}
       </Text>
     </Stack>

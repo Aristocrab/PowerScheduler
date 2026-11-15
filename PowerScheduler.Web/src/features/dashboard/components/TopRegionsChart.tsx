@@ -27,10 +27,10 @@ export function TopRegionsChart({ regions }: { regions: RegionMap[] }) {
         <YAxis type="category" dataKey="name" width={110} stroke="var(--mantine-color-dimmed)" fontSize={12} />
         <Tooltip
           cursor={{ fill: 'var(--mantine-color-default-hover)' }}
-          contentStyle={{ background: 'var(--mantine-color-body)', border: '1px solid var(--mantine-color-default-border)' }}
+          contentStyle={{ background: 'rgba(30,28,27,0.92)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8 }}
           formatter={(value) => [`${String(value)} ${t('common.mw')}`, t('dashboard.outageLoadMw')]}
         />
-        <Bar dataKey="load" fill="var(--mantine-color-red-6)" radius={[0, 3, 3, 0]} />
+        <Bar dataKey="load" fill="#f59e0b" radius={[0, 3, 3, 0]} />
       </BarChart>
     </ResponsiveContainer>
   )

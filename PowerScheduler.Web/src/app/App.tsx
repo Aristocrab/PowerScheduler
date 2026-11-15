@@ -1,4 +1,4 @@
-import { ColorSchemeScript, createTheme, MantineProvider } from '@mantine/core'
+import { ColorSchemeScript, MantineProvider } from '@mantine/core'
 import { ModalsProvider } from '@mantine/modals'
 import { Notifications } from '@mantine/notifications'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -7,12 +7,7 @@ import { RouterProvider } from 'react-router'
 import { restoreSession } from '@/shared/api/http'
 import { queryClient } from '@/shared/api/queryClient'
 import { router } from './router'
-
-const theme = createTheme({
-  primaryColor: 'yellow',
-  defaultRadius: 'sm',
-  fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
-})
+import { theme } from './theme'
 
 export function App() {
   useEffect(() => {

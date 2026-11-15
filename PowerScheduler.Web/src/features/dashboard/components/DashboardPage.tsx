@@ -26,11 +26,13 @@ export function DashboardPage() {
   }
 
   return (
-    <Stack gap="md">
-      <Title order={2}>{t('dashboard.title')}</Title>
-      <Grid gap="md">
+    <Stack gap="lg">
+      <Title order={2} fw={300}>
+        {t('dashboard.title')}
+      </Title>
+      <Grid gap="lg">
         <Grid.Col span={{ base: 12, lg: 8 }}>
-          <Card withBorder p="sm">
+          <Card withBorder p="md">
             <QueryState query={regions}>
               {(items) =>
                 items.length === 0 ? (
@@ -45,7 +47,7 @@ export function DashboardPage() {
           </Card>
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 4 }}>
-          <Stack gap="md">
+          <Stack gap="lg">
             <QueryState query={overview}>
               {(data) => (
                 <Group grow gap="sm" align="stretch">
@@ -56,8 +58,8 @@ export function DashboardPage() {
                 </Group>
               )}
             </QueryState>
-            <Card withBorder p="sm">
-              <Text fw={600} mb="xs">
+            <Card withBorder p="md">
+              <Text fw={500} mb="xs">
                 {t('dashboard.topRegions')}
               </Text>
               <QueryState query={regions}>{(items) => <TopRegionsChart regions={items} />}</QueryState>
@@ -97,11 +99,11 @@ function MapSection({
 
 function Kpi({ label, value, accent = false }: { label: string; value: number; accent?: boolean }) {
   return (
-    <Card withBorder p="sm" miw={120}>
+    <Card withBorder p="md" miw={120}>
       <Text size="xs" c="dimmed">
         {label}
       </Text>
-      <Text fw={700} fz={28} c={accent && value > 0 ? 'red' : undefined}>
+      <Text className="ps-kpi-value" c={accent && value > 0 ? 'ember' : undefined}>
         {value}
       </Text>
     </Card>
