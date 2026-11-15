@@ -1,6 +1,7 @@
 import { Alert, Group, Loader, Modal, Stack, Text } from '@mantine/core'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { localName } from '@/shared/i18n/localName'
 import { formatDateTime } from '@/shared/time'
 import { StatusText } from '@/shared/ui/StatusText'
 import { usePlugin } from './api'
@@ -25,7 +26,7 @@ export function PluginInfoModal({ id, onClose }: { id: string; onClose: () => vo
   const data = plugin.data
 
   return (
-    <Modal opened onClose={onClose} title={data?.name ?? t('plugins.info')}>
+    <Modal opened onClose={onClose} title={data ? localName(data.name, i18n.language) : t('plugins.info')}>
       {plugin.isPending && <Loader size="sm" />}
       {plugin.isError && <Alert color="red">{t('common.error')}</Alert>}
       {data && (

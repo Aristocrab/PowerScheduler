@@ -1,7 +1,8 @@
 import { Anchor, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { PluginRef } from '@/shared/api/types'
+import type { LocalizedName, PluginRef } from '@/shared/api/types'
+import { localName } from '@/shared/i18n/localName'
 import { PluginInfoModal } from './PluginInfoModal'
 
 /**
@@ -20,12 +21,13 @@ export function PluginSource({ plugin }: { plugin?: PluginRef | null }) {
   return <PluginLink id={plugin.id} name={plugin.name} />
 }
 
-export function PluginLink({ id, name }: { id: string; name: string }) {
+export function PluginLink({ id, name }: { id: string; name: LocalizedName }) {
+  const { i18n } = useTranslation()
   const [opened, setOpened] = useState(false)
   return (
     <>
       <Anchor component="button" type="button" size="sm" onClick={() => setOpened(true)}>
-        {name}
+        {localName(name, i18n.language)}
       </Anchor>
       {opened && <PluginInfoModal id={id} onClose={() => setOpened(false)} />}
     </>

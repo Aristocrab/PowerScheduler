@@ -7,8 +7,8 @@
   --ps-surface-2: #222222;
   --ps-surface-3: #2a2a2a;
   --ps-mono: 'Geist Mono Variable', ui-monospace, monospace;
-  /* Merriweather: Latin + Cyrillic, variable weight. */
-  --ps-heading: 'Merriweather Variable', 'Geist Variable', Georgia, serif;
+  /* Merriweather is used for the page title (h2) only; everything else is Geist. */
+  --ps-page-title: 'Merriweather Variable', Georgia, serif;
 }
 
 /* ---------- dark (default) ---------- */
@@ -75,7 +75,7 @@
 
 /* ---------- both schemes ---------- */
 
-/* Headers: Merriweather Bold. */
+/* Headings are Geist Bold; only the page title (h2) uses Merriweather. */
 h1,
 h2,
 h3,
@@ -84,9 +84,11 @@ h4,
 .mantine-Drawer-title,
 .mantine-Modal-title,
 .ps-heading {
-  font-family: var(--ps-heading);
   font-weight: 700;
   letter-spacing: -0.01em;
+}
+h2.mantine-Title-root {
+  font-family: var(--ps-page-title);
 }
 
 /* No divider lines: spacing and surface steps separate the areas. */
@@ -124,7 +126,6 @@ h4,
 }
 
 .ps-wordmark {
-  font-family: var(--ps-heading);
   font-weight: 700;
   font-size: 0.78rem;
   letter-spacing: 0.26em;
@@ -156,4 +157,21 @@ h4,
   padding: 8px 14px;
   border-radius: var(--mantine-radius-md);
   background: var(--ps-surface-2);
+}
+
+/* Switches, radios and checkboxes change state instantly: no transitions or animations. */
+.mantine-Switch-root,
+.mantine-Switch-root *,
+.mantine-Switch-root *::before,
+.mantine-Switch-root *::after,
+.mantine-Radio-root,
+.mantine-Radio-root *,
+.mantine-Radio-root *::before,
+.mantine-Radio-root *::after,
+.mantine-Checkbox-root,
+.mantine-Checkbox-root *,
+.mantine-Checkbox-root *::before,
+.mantine-Checkbox-root *::after {
+  transition: none !important;
+  animation: none !important;
 }

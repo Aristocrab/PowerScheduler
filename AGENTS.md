@@ -95,6 +95,8 @@ Aggregates reference each other by `Guid` id only, never by navigation across ag
 - A run plans the not-yet-started slots of today and tomorrow (Europe/Kyiv). Deficit = total queue load − region capacity goes to the solver as `SchedulingProblem.RequiredOutageLoadMw`; there are no schedule constraints, the algorithm decides. Slot length comes from `appsettings` (`Scheduling:SlotLengthMinutes`).
 - Every built-in factor and solver is its own built-in `Plugin` row (`IsBuiltIn`, seeded at startup from `BuiltInPluginCatalog`); switching it off takes effect at once. The active algorithm lives in `SchedulerSettings`; if it is unavailable the run fails visibly and existing schedules stay.
 - Public holidays are a hardcoded built-in factor (`UkrainianHolidays`); there is no holiday entity or API.
+- Regions are a fixed set of 27 (24 oblasts, Crimea, Kyiv and Sevastopol cities, `DefaultRegionCatalog`), created at startup by code and never added, changed or deleted through the API; sectors and queues stay admin-editable.
+- Every name a plugin exposes exists in Ukrainian and English: factors and solvers implement `DisplayNames` (`uk` and `en`, required, replaces the old `DisplayName`), and the assembly carries `[assembly: PluginDisplayName("укр", "eng")]`. A plugin that lacks any of them is not loaded and its card shows why. The API returns `name: { uk, en }` and the UI picks by locale; keys stay as identifiers.
 - `GET /api/Plugins` is readable by moderators and admins, plugin management by admins only; capacity, algorithms and settings (read) are moderator-level, settings (write) is admin-only.
 
 ### Building blocks

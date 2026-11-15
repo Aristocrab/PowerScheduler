@@ -22,10 +22,6 @@ export function useQueues(regionId: string) {
   })
 }
 
-export interface RegionInput {
-  name: string
-  code: string
-}
 export interface SectorInput {
   name: string
   capacityMw: number
@@ -46,20 +42,6 @@ function useInvalidate() {
       client.invalidateQueries({ queryKey: ['queues'] }),
       client.invalidateQueries({ queryKey: ['overview'] }),
     ])
-}
-
-export function useSaveRegion(id?: string) {
-  const invalidate = useInvalidate()
-  return useMutation({
-    mutationFn: (input: RegionInput) =>
-      id ? api.put<Region>(`/api/Regions/${id}`, input) : api.post<Region>('/api/Regions', input),
-    onSuccess: invalidate,
-  })
-}
-
-export function useDeleteRegion() {
-  const invalidate = useInvalidate()
-  return useMutation({ mutationFn: (id: string) => api.delete(`/api/Regions/${id}`), onSuccess: invalidate })
 }
 
 export function useSaveSector(regionId: string, id?: string) {

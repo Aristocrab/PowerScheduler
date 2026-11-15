@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { PluginSource } from '@/features/plugins/PluginLink'
 import { api } from '@/shared/api/http'
 import type { Algorithm, PagedResult } from '@/shared/api/types'
+import { localName } from '@/shared/i18n/localName'
 import { DataTable } from '@/shared/ui/DataTable'
 import { notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
@@ -11,7 +12,7 @@ import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 import { StatusText } from '@/shared/ui/StatusText'
 
 export function AlgorithmsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const client = useQueryClient()
   const [page, setPage] = usePageParam()
   const algorithms = useQuery({
@@ -57,7 +58,7 @@ export function AlgorithmsPage() {
                 checked={a.isActive}
                 disabled={!a.available || select.isPending}
                 onChange={() => select.mutate(a.key)}
-                aria-label={t('algorithms.makeActive', { name: a.displayName })}
+                aria-label={t('algorithms.makeActive', { name: localName(a.name, i18n.language) })}
               />
             ),
           },
@@ -65,7 +66,7 @@ export function AlgorithmsPage() {
             header: t('common.name'),
             cell: (a) => (
               <Stack gap={0}>
-                <Text size="sm">{a.displayName}</Text>
+                <Text size="sm">{localName(a.name, i18n.language)}</Text>
                 <Text size="xs" c="dimmed" className="ps-mono">
                   {a.key}
                 </Text>

@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Burger,
   Button,
   Group,
   Menu,
@@ -19,7 +18,6 @@ import { outageLoadMw } from '@/features/dashboard/regionCode'
 import { useSession } from '@/shared/auth/session'
 import { type Locale, setLocale } from '@/shared/i18n'
 import { ZONE } from '@/shared/time'
-import { useUiState } from './uiState'
 
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now())
@@ -50,8 +48,6 @@ export function TopBar() {
   const overview = useOverview()
   const regions = useRegionMaps()
   const { username, role, clear } = useSession()
-  const toggleSidebar = useUiState((s) => s.toggleSidebar)
-  const collapsed = useUiState((s) => s.sidebarCollapsed)
   const { setColorScheme } = useMantineColorScheme()
   const scheme = useComputedColorScheme('dark')
 
@@ -63,7 +59,6 @@ export function TopBar() {
   return (
     <Group h="100%" px="md" justify="space-between" wrap="nowrap">
       <Group gap="sm" wrap="nowrap">
-        <Burger opened={!collapsed} onClick={toggleSidebar} size="sm" visibleFrom="md" aria-label={collapsed ? t('nav.expand') : t('nav.collapse')} />
         <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>
           <Group gap={6} wrap="nowrap">
             <span className="ps-wordmark">

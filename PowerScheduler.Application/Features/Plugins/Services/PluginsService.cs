@@ -40,7 +40,7 @@ public sealed class PluginsService : IPluginsService
         var total = await _db.Plugins.CountAsync(cancellationToken);
         var plugins = await _db.Plugins
             .AsNoTracking()
-            .OrderBy(p => p.Name)
+            .OrderBy(p => p.Name.En)
             .ThenBy(p => p.FileName)
             .Skip(PagingRules.Skip(page, pageSize))
             .Take(pageSize)

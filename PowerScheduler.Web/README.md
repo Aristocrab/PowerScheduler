@@ -13,7 +13,7 @@ aspire start
 aspire describe     # shows the frontend and Scalar URLs
 ```
 
-In Development the seeded admin is `admin` / `Admin12345!`. The dev database starts empty: an admin creates regions with ISO 3166-2:UA codes (for example `UA-32`) with sectors and queues, then a moderator or admin sets each region's power on the Capacity page. Schedules are then generated automatically (there is no way to create them by hand).
+In Development the seeded admin is `admin` / `Admin12345!`. The 27 regions exist from the first start (they cannot be added or removed); an admin adds sectors and queues to a region, then a moderator or admin sets each region's power on the Capacity page. Schedules are then generated automatically (there is no way to create them by hand).
 
 ## Checks
 
@@ -32,7 +32,7 @@ pnpm typecheck && pnpm lint && pnpm build
 
 ## Conventions
 
-- Server state lives only in React Query. Zustand holds the auth session and sidebar state.
+- Server state lives only in React Query. Zustand holds the auth session. The left panel is always open.
 - The access token stays in memory; the refresh token is in localStorage. A 401 triggers one refresh and a retry.
 - All times are shown in `Europe/Kyiv`. NodaTime wire strings are parsed only in `src/shared/time`.
   Durations travel as `H:mm:ss` (hours may exceed 24).

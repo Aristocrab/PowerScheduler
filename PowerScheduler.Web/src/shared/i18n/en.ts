@@ -45,8 +45,6 @@ export const en: Translation = {
     plugins: 'Plugins',
     users: 'Users',
     settings: 'Settings',
-    collapse: 'Collapse menu',
-    expand: 'Expand menu',
   },
   topbar: {
     withoutPower: 'Without power',
@@ -100,10 +98,8 @@ export const en: Translation = {
   },
   priority: { Low: 'Low', Normal: 'Normal', High: 'High', Critical: 'Critical' },
   regions: {
-    create: 'Create region',
-    edit: 'Edit region',
     code: 'Code (ISO 3166-2:UA)',
-    codeHint: 'For example UA-32 for Kyiv Oblast',
+    fixedHint: 'Regions are a fixed set created by the system. They cannot be added, changed or deleted; an administrator edits the sectors and queues of a region.',
     addSector: 'Add sector',
     editSector: 'Edit sector',
     addQueue: 'Add queue',

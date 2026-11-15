@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using NodaTime;
+using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Calculations.Solvers;
 using PowerScheduler.Application.Features.Factors.BuiltIn;
 using PowerScheduler.Application.Features.Plugins;
@@ -31,6 +34,23 @@ public sealed class LocalizedNamesTests : IDisposable
         {
             // Same as above.
         }
+    }
+
+    [Fact]
+    public void Model_StoresPluginAndFactorNamesInTwoColumnsThatCanBeQueried()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql("Host=localhost;Database=unused", npgsql => npgsql.UseNodaTime())
+            .Options;
+        using var context = new AppDbContext(options, SystemClock.Instance);
+
+        var plugins = context.Plugins.OrderBy(p => p.Name.En).ToQueryString();
+        var factors = context.Factors.OrderBy(f => f.Name.Uk).ToQueryString();
+
+        plugins.ShouldContain("NameEn");
+        plugins.ShouldContain("NameUk");
+        factors.ShouldContain("NameUk");
+        factors.ShouldContain("NameEn");
     }
 
     [Fact]

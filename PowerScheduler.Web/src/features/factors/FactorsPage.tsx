@@ -5,13 +5,14 @@ import { useTranslation } from 'react-i18next'
 import { PluginSource } from '@/features/plugins/PluginLink'
 import { api } from '@/shared/api/http'
 import type { Factor, PagedResult } from '@/shared/api/types'
+import { localName } from '@/shared/i18n/localName'
 import { DataTable } from '@/shared/ui/DataTable'
 import { notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 
 export function FactorsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [page, setPage] = usePageParam()
   const factors = useQuery({
     queryKey: ['factors', page],
@@ -31,7 +32,7 @@ export function FactorsPage() {
             header: t('common.name'),
             cell: (f) => (
               <Stack gap={0}>
-                <Text size="sm">{f.displayName}</Text>
+                <Text size="sm">{localName(f.name, i18n.language)}</Text>
                 <Text size="xs" c="dimmed" className="ps-mono">
                   {f.key}
                 </Text>

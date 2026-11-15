@@ -4,6 +4,12 @@
 export type Iso = string // Instant, e.g. 2026-11-15T11:45:14.2339Z
 export type IsoDate = string // LocalDate, e.g. 2026-11-15
 export type LocalTimeString = string // NodaTime LocalTime, e.g. 00:05:00
+
+/** A name in both supported languages. */
+export interface LocalizedName {
+  uk: string
+  en: string
+}
 export type DurationString = string // NodaTime Duration, e.g. 1:30:00 (H:mm:ss, hours may exceed 24)
 
 export type UserRole = 'Moderator' | 'Admin'
@@ -93,7 +99,7 @@ export interface RegionMap {
 /** The plugin that provides a factor or an algorithm. */
 export interface PluginRef {
   id: string
-  name: string
+  name: LocalizedName
   isBuiltIn: boolean
   enabled: boolean
 }
@@ -101,14 +107,14 @@ export interface PluginRef {
 export interface Factor {
   id: string
   key: string
-  displayName: string
+  name: LocalizedName
   weight: { value: number; enabled: boolean; updatedAt: Iso }
   plugin?: PluginRef | null
 }
 
 export interface Algorithm {
   key: string
-  displayName: string
+  name: LocalizedName
   plugin?: PluginRef | null
   /** false when the plugin that provides it is switched off */
   available: boolean
@@ -167,7 +173,7 @@ export interface Calculation {
 export interface Plugin {
   id: string
   fileName: string
-  name: string
+  name: LocalizedName
   version: string
   enabled: boolean
   isBuiltIn: boolean
