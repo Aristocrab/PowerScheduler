@@ -35,22 +35,21 @@ public static class PluginLoader
     {
         var fileName = Path.GetFileName(path);
         var fallbackName = Path.GetFileNameWithoutExtension(path);
-        PluginLoadContext? inspectContext = null;
+        PluginLoadContext? loadContext = null;
 
         try
         {
-            var context = new PluginLoadContext(path, isCollectible: inspectOnly);
-            inspectContext = inspectOnly ? context : null;
+            loadContext = new PluginLoadContext(path, isCollectible: true);
 
             Assembly assembly;
             if (inspectOnly)
             {
                 using var stream = File.OpenRead(path);
-                assembly = context.LoadFromStream(stream);
+                assembly = loadContext.LoadFromStream(stream);
             }
             else
             {
-                assembly = context.LoadFromAssemblyPath(Path.GetFullPath(path));
+                assembly = loadContext.LoadFromAssemblyPath(Path.GetFullPath(path));
             }
 
             var assemblyName = assembly.GetName();
@@ -113,11 +112,17 @@ public static class PluginLoader
                 Version = assemblyName.Version?.ToString() ?? "unknown",
                 Factors = factors,
                 Solvers = solvers,
-                Warnings = warnings
+                Warnings = warnings,
+                LoadContext = inspectOnly ? null : loadContext
             };
         }
         catch (Exception ex)
         {
+            if (!inspectOnly)
+            {
+                loadContext?.Unload();
+            }
+
             return new LoadedPlugin
             {
                 FileName = fileName,
@@ -128,7 +133,10 @@ public static class PluginLoader
         }
         finally
         {
-            inspectContext?.Unload();
+            if (inspectOnly)
+            {
+                loadContext?.Unload();
+            }
         }
     }
 

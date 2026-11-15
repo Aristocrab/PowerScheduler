@@ -55,6 +55,30 @@ public sealed class PluginRegistry : IPluginRegistry
         }
     }
 
+    public bool Unregister(string fileName)
+    {
+        lock (_lock)
+        {
+            var removed = _plugins.FirstOrDefault(
+                plugin => string.Equals(plugin.FileName, fileName, StringComparison.OrdinalIgnoreCase));
+            if (removed is null)
+            {
+                return false;
+            }
+
+            var remaining = _plugins
+                .Where(plugin => !string.Equals(plugin.FileName, fileName, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            _factorKeys.ExceptWith(removed.Factors.Select(factor => factor.Key));
+            _solverKeys.ExceptWith(removed.Solvers.Select(solver => solver.Key));
+            Volatile.Write(ref _plugins, remaining);
+            Volatile.Write(ref _factors, remaining.SelectMany(plugin => plugin.Factors).ToArray());
+            Volatile.Write(ref _solvers, remaining.SelectMany(plugin => plugin.Solvers).ToArray());
+            removed.LoadContext?.Unload();
+            return true;
+        }
+    }
+
     private LoadedPlugin Accept(LoadedPlugin candidate)
     {
         var warnings = candidate.Warnings.ToList();
@@ -68,7 +92,8 @@ public sealed class PluginRegistry : IPluginRegistry
             Version = candidate.Version,
             Factors = factors,
             Solvers = solvers,
-            Warnings = warnings
+            Warnings = warnings,
+            LoadContext = candidate.LoadContext
         };
     }
 

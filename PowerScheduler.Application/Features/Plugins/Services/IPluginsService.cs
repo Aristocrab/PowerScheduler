@@ -9,6 +9,10 @@ public interface IPluginsService
 
     Task<PluginResponse?> GetAsync(Guid id, CancellationToken cancellationToken);
 
+    Task<PluginDownloadResponse?> GetDownloadAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<PluginDeleteOutcome> DeleteAsync(Guid id, CancellationToken cancellationToken);
+
     Task<PluginResponse?> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken);
 
     Task<int> SyncLoadedPluginsAsync(CancellationToken cancellationToken);

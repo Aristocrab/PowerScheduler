@@ -18,4 +18,6 @@ public sealed class LoadedPlugin
     public string? Error { get; init; }
 
     public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    internal PluginLoadContext? LoadContext { get; init; }
 }

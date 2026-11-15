@@ -30,4 +30,6 @@ public interface IPluginRegistry
     bool IsFactorKeyTaken(string key);
 
     bool IsSolverKeyTaken(string key);
+
+    bool Unregister(string fileName);
 }

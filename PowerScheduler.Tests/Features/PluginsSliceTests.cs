@@ -247,6 +247,24 @@ public sealed class PluginsSliceTests : IDisposable
         registry.IsSolverKeyTaken("other").ShouldBeFalse();
     }
 
+    [Fact]
+    public void Registry_UnregisterRemovesComponentsAndReleasesKeys()
+    {
+        var registry = new PluginRegistry([], []);
+        registry.Register(Candidate("first.dll", [new StubFactor("first-factor")], [new StubSolver("first-solver")]));
+        registry.Register(Candidate("second.dll", [new StubFactor("second-factor")]));
+
+        registry.Unregister("FIRST.DLL").ShouldBeTrue();
+
+        registry.Plugins.Select(plugin => plugin.FileName).ShouldBe(["second.dll"]);
+        registry.Factors.Select(factor => factor.Key).ShouldBe(["second-factor"]);
+        registry.Solvers.ShouldBeEmpty();
+        registry.IsFactorKeyTaken("first-factor").ShouldBeFalse();
+        registry.IsSolverKeyTaken("first-solver").ShouldBeFalse();
+        registry.Register(Candidate("replacement.dll", [new StubFactor("first-factor")])).Factors
+            .Select(factor => factor.Key).ShouldBe(["first-factor"]);
+    }
+
     [Theory]
     [InlineData("Not Kebab")]
     [InlineData("under_score")]

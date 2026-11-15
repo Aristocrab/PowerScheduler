@@ -42,6 +42,36 @@ public sealed class PluginsController : ControllerBase
         return response is null ? NotFound() : Ok(response);
     }
 
+    [HttpGet("{id:guid}/download")]
+    [Authorize(Roles = ModeratorRoles)]
+    public async Task<IActionResult> DownloadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var download = await _pluginsService.GetDownloadAsync(id, cancellationToken);
+        return download is null
+            ? NotFound()
+            : File(download.Content, "application/octet-stream", download.FileName);
+    }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    public async Task<IActionResult> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _pluginsService.DeleteAsync(id, cancellationToken);
+        return result switch
+        {
+            PluginDeleteOutcome.Deleted => NoContent(),
+            PluginDeleteOutcome.NotFound => NotFound(),
+            PluginDeleteOutcome.BuiltIn => Problem(statusCode: StatusCodes.Status409Conflict, detail: "Built-in plugins cannot be deleted."),
+            PluginDeleteOutcome.ActiveAlgorithm => Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                detail: "Select another active algorithm before deleting this plugin."),
+            PluginDeleteOutcome.FileInUse => Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                detail: "The plugin DLL could not be removed. It may be in use or inaccessible."),
+            _ => Problem(statusCode: StatusCodes.Status500InternalServerError)
+        };
+    }
+
     /// <summary>
     /// Stores a plugin DLL in the plugins folder. Plugins are registered at startup, so it becomes active
     /// after the next restart.

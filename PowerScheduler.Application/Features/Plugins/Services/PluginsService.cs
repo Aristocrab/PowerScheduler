@@ -1,11 +1,14 @@
 using Mapster;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Generation.Services;
+using PowerScheduler.Application.Features.Settings;
 using PowerScheduler.Application.Features.Plugins.Dtos;
 using PowerScheduler.Application.Features.Plugins.Interfaces;
+using PowerScheduler.Application.Features.Plugins.Loading;
 using PowerScheduler.Domain.Entities;
 
 namespace PowerScheduler.Application.Features.Plugins.Services;
@@ -16,17 +19,20 @@ public sealed class PluginsService : IPluginsService
     private readonly IPluginRegistry _registry;
     private readonly IScheduleGenerationService _generation;
     private readonly ILogger<PluginsService> _logger;
+    private readonly IOptions<PluginOptions> _options;
 
     public PluginsService(
         AppDbContext db,
         IPluginRegistry registry,
         IScheduleGenerationService generation,
-        ILogger<PluginsService> logger)
+        ILogger<PluginsService> logger,
+        IOptions<PluginOptions> options)
     {
         _db = db;
         _registry = registry;
         _generation = generation;
         _logger = logger;
+        _options = options;
     }
 
     public async Task<PagedResult<PluginResponse>> GetListAsync(
@@ -59,6 +65,108 @@ public sealed class PluginsService : IPluginsService
     {
         var plugin = await _db.Plugins.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
         return plugin?.Adapt<PluginResponse>();
+    }
+
+    public async Task<PluginDownloadResponse?> GetDownloadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var plugin = await _db.Plugins.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+        if (plugin is null || plugin.IsBuiltIn ||
+            !PluginFileRules.TryNormalizeFileName(plugin.FileName, out var fileName, out _))
+        {
+            return null;
+        }
+
+        var path = Path.Combine(_options.Value.Folder, fileName);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        return new PluginDownloadResponse
+        {
+            FileName = fileName,
+            Content = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true)
+        };
+    }
+
+    public async Task<PluginDeleteOutcome> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var plugin = await _db.Plugins.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+        if (plugin is null)
+        {
+            return PluginDeleteOutcome.NotFound;
+        }
+
+        if (plugin.IsBuiltIn)
+        {
+            return PluginDeleteOutcome.BuiltIn;
+        }
+
+        var settings = await _db.GetSettingsAsync(cancellationToken);
+        if (plugin.SolverKeys.Contains(settings.ActiveSolverKey, StringComparer.Ordinal))
+        {
+            return PluginDeleteOutcome.ActiveAlgorithm;
+        }
+
+        if (!PluginFileRules.TryNormalizeFileName(plugin.FileName, out var fileName, out _))
+        {
+            return PluginDeleteOutcome.FileInUse;
+        }
+
+        var path = Path.Combine(_options.Value.Folder, fileName);
+        var stagedPath = Path.Combine(_options.Value.Folder, $".delete-{Guid.NewGuid():N}.tmp");
+        var fileStaged = false;
+        if (File.Exists(path))
+        {
+            try
+            {
+                File.Move(path, stagedPath);
+                fileStaged = true;
+            }
+            catch (IOException)
+            {
+                return PluginDeleteOutcome.FileInUse;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return PluginDeleteOutcome.FileInUse;
+            }
+        }
+
+        try
+        {
+            var factors = await _db.Factors
+                .Where(factor => plugin.FactorKeys.Contains(factor.Key))
+                .ToListAsync(cancellationToken);
+            _db.Factors.RemoveRange(factors);
+            _db.Plugins.Remove(plugin);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            if (fileStaged && File.Exists(stagedPath))
+            {
+                File.Move(stagedPath, path);
+            }
+
+            throw;
+        }
+
+        _registry.Unregister(fileName);
+        if (fileStaged)
+        {
+            try
+            {
+                File.Delete(stagedPath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(exception, "Deleted plugin {FileName} from the registry but could not remove its staged file", fileName);
+            }
+        }
+
+        await _generation.RequestAutomaticAsync(null, cancellationToken);
+        return PluginDeleteOutcome.Deleted;
     }
 
     public async Task<PluginResponse?> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken)

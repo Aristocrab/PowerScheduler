@@ -485,3 +485,4 @@ $RECYCLE.BIN/
 .agents
 skills-lock.json
 keys/
+PowerScheduler.WebApi/plugins
