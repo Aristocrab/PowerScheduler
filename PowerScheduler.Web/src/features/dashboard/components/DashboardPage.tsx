@@ -99,7 +99,9 @@ function MapSection({
 
 function Kpi({ label, value, accent = false }: { label: string; value: number; accent?: boolean }) {
   return (
-    <Card withBorder p="md" miw={120}>
+    // The cards share one row height; the number is pinned to the bottom so the numbers line up
+    // whatever the length of the label above them.
+    <Card withBorder p="md" miw={120} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
       <Text size="xs" c="dimmed">
         {label}
       </Text>
