@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Code, Group, Loader, Paper, Spoiler, Stack, Text, Textarea } from '@mantine/core'
+import { ActionIcon, Button, Code, Group, Loader, Modal, Paper, Stack, Text, Textarea } from '@mantine/core'
 import { IconMessageChatbot, IconSend, IconX } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -300,6 +300,7 @@ function AssistantMessage({
 
 function ToolRequestView({ request }: { request: ToolRequest }) {
   const { t } = useTranslation()
+  const [codeModalOpened, setCodeModalOpened] = useState(false)
   let entries: [string, unknown][] = []
   try {
     // values the assistant left out (null) stay as they are, so they are not shown
@@ -315,15 +316,20 @@ function ToolRequestView({ request }: { request: ToolRequest }) {
       </Text>
       {entries.map(([key, value]) =>
         key === 'code' ? (
-          // the admin confirms exactly this code, so all of it must be readable
-          <Spoiler key={key} maxHeight={140} showLabel={t('chat.showCode')} hideLabel={t('chat.hideCode')}>
-            <Code block className="ps-chat-code">
-              {String(value)}
-            </Code>
-          </Spoiler>
+          // the admin confirms exactly this code, so all of it must be readable in a large modal
+          <Stack key={key} gap="xs">
+            <Button size="xs" onClick={() => setCodeModalOpened(true)}>
+              {t('chat.showCode')}
+            </Button>
+            <Modal opened={codeModalOpened} onClose={() => setCodeModalOpened(false)} size="90vw" withCloseButton>
+              <Code block className="ps-chat-code" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                {String(value)}
+              </Code>
+            </Modal>
+          </Stack>
         ) : (
           <Text key={key} size="xs" c="dimmed">
-          {t(`chat.args.${key}`, { defaultValue: key })}:{' '}
+            {t(`chat.args.${key}`, { defaultValue: key })}:{' '}
             {typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : String(value)}
           </Text>
         ),
