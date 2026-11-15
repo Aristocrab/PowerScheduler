@@ -23,43 +23,50 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange }: Pro
   const { t } = useTranslation()
   return (
     <QueryState query={query}>
-      {(data) => (
-        <>
-          {data.items.length === 0 ? (
-            <Center py="xl">
-              <Text c="dimmed">{t('common.empty')}</Text>
-            </Center>
-          ) : (
-            <Table.ScrollContainer minWidth={600}>
-              <Table highlightOnHover withRowBorders={false} verticalSpacing="sm">
-                <Table.Thead>
-                  <Table.Tr>
-                    {columns.map((column) => (
-                      <Table.Th key={column.header} w={column.width}>
-                        {column.header}
-                      </Table.Th>
-                    ))}
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {data.items.map((row) => (
-                    <Table.Tr key={rowKey(row)}>
-                      {columns.map((column) => (
-                        <Table.Td key={column.header}>{column.cell(row)}</Table.Td>
-                      ))}
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
-          )}
-          {data.totalPages > 1 && (
-            <Group justify="flex-end" mt="md">
+      {(data) => {
+        // The pager sits on the left, both above and below the table, and only when there is more than one page.
+        const pager =
+          data.totalPages > 1 ? (
+            <Group justify="flex-start">
               <Pagination value={page} onChange={onPageChange} total={data.totalPages} size="sm" />
             </Group>
-          )}
-        </>
-      )}
+          ) : null
+
+        return (
+          <>
+            {pager && <div style={{ marginBottom: 'var(--mantine-spacing-sm)' }}>{pager}</div>}
+            {data.items.length === 0 ? (
+              <Center py="xl">
+                <Text c="dimmed">{t('common.empty')}</Text>
+              </Center>
+            ) : (
+              <Table.ScrollContainer minWidth={600}>
+                <Table highlightOnHover withRowBorders={false} verticalSpacing="sm">
+                  <Table.Thead>
+                    <Table.Tr>
+                      {columns.map((column) => (
+                        <Table.Th key={column.header} w={column.width}>
+                          {column.header}
+                        </Table.Th>
+                      ))}
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {data.items.map((row) => (
+                      <Table.Tr key={rowKey(row)}>
+                        {columns.map((column) => (
+                          <Table.Td key={column.header}>{column.cell(row)}</Table.Td>
+                        ))}
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+            )}
+            {pager && <div style={{ marginTop: 'var(--mantine-spacing-md)' }}>{pager}</div>}
+          </>
+        )
+      }}
     </QueryState>
   )
 }
