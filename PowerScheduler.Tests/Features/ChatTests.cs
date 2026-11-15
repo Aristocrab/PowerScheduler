@@ -37,7 +37,22 @@ public sealed class ChatTests
 
         tools.Count.ShouldBe(
             ChatToolCatalog.PublicRead.Count + ChatToolCatalog.ModeratorRead.Count
-            + ChatToolCatalog.ModeratorWrite.Count + ChatToolCatalog.AdminWrite.Count);
+            + ChatToolCatalog.ModeratorWrite.Count + ChatToolCatalog.AdminRead.Count + ChatToolCatalog.AdminWrite.Count);
+    }
+
+    [Fact]
+    public void WritingPlugins_IsForAdminsOnly_AndCreatingOneNeedsConfirmation()
+    {
+        foreach (var name in new[] { "get_plugin_authoring_guide", "check_plugin_code", "create_plugin" })
+        {
+            ChatToolCatalog.NamesFor(UserRole.Admin).ShouldContain(name);
+            ChatToolCatalog.NamesFor(UserRole.Moderator).ShouldNotContain(name);
+            ChatToolCatalog.NamesFor(null).ShouldNotContain(name);
+        }
+
+        ChatToolCatalog.IsWrite("create_plugin").ShouldBeTrue();
+        ChatToolCatalog.IsWrite("check_plugin_code").ShouldBeFalse();
+        ChatToolCatalog.IsWrite("get_plugin_authoring_guide").ShouldBeFalse();
     }
 
     [Fact]

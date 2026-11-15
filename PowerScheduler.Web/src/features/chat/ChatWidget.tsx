@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Loader, Paper, Stack, Text, Textarea } from '@mantine/core'
+import { ActionIcon, Button, Code, Group, Loader, Paper, Spoiler, Stack, Text, Textarea } from '@mantine/core'
 import { IconMessageChatbot, IconSend, IconX } from '@tabler/icons-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -303,12 +303,21 @@ function ToolRequestView({ request }: { request: ToolRequest }) {
       <Text size="sm" fw={600}>
         {t(`chat.tools.${request.name}`, { defaultValue: request.name })}
       </Text>
-      {entries.map(([key, value]) => (
-        <Text key={key} size="xs" c="dimmed">
+      {entries.map(([key, value]) =>
+        key === 'code' ? (
+          // the admin confirms exactly this code, so all of it must be readable
+          <Spoiler key={key} maxHeight={140} showLabel={t('chat.showCode')} hideLabel={t('chat.hideCode')}>
+            <Code block className="ps-chat-code">
+              {String(value)}
+            </Code>
+          </Spoiler>
+        ) : (
+          <Text key={key} size="xs" c="dimmed">
           {t(`chat.args.${key}`, { defaultValue: key })}:{' '}
-          {typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : String(value)}
-        </Text>
-      ))}
+            {typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : String(value)}
+          </Text>
+        ),
+      )}
     </div>
   )
 }

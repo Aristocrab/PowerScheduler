@@ -43,10 +43,20 @@ public static class ChatToolCatalog
     ];
 
     /// <summary>
+    /// Helpers for writing a plugin that only admins get; they change nothing.
+    /// </summary>
+    public static readonly IReadOnlyList<string> AdminRead =
+    [
+        "get_plugin_authoring_guide",
+        "check_plugin_code"
+    ];
+
+    /// <summary>
     /// Changes only admins may make; each one waits for the user's confirmation.
     /// </summary>
     public static readonly IReadOnlyList<string> AdminWrite =
     [
+        "create_plugin",
         "set_plugin_enabled",
         "add_grid_sector",
         "update_grid_sector",
@@ -61,7 +71,7 @@ public static class ChatToolCatalog
     /// </summary>
     public static IReadOnlyList<string> NamesFor(UserRole? role) => role switch
     {
-        UserRole.Admin => [.. PublicRead, .. ModeratorRead, .. ModeratorWrite, .. AdminWrite],
+        UserRole.Admin => [.. PublicRead, .. ModeratorRead, .. ModeratorWrite, .. AdminRead, .. AdminWrite],
         UserRole.Moderator => [.. PublicRead, .. ModeratorRead, .. ModeratorWrite],
         _ => PublicRead
     };

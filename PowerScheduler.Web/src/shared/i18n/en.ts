@@ -102,6 +102,8 @@ export const en: Translation = {
     cancel: 'Cancel',
     confirmed: 'Confirmed',
     cancelled: 'Cancelled',
+    showCode: 'Show all the code',
+    hideCode: 'Collapse the code',
     clear: 'New conversation',
     errors: {
       'not-configured': 'The AI is not configured.',
@@ -111,6 +113,10 @@ export const en: Translation = {
       failed: 'The message could not be sent.',
     },
     args: {
+      kind: 'Kind',
+      nameUk: 'Name (Ukrainian)',
+      nameEn: 'Name (English)',
+      code: 'Code',
       region: 'Region',
       capacityMw: 'Capacity, MW',
       factorKey: 'Factor',
@@ -131,6 +137,7 @@ export const en: Translation = {
       loadMw: 'Load, MW',
     },
     tools: {
+      create_plugin: 'Create a plugin',
       set_region_capacity: 'Change a region capacity',
       set_factor_weight: 'Change a factor weight',
       select_algorithm: 'Select the algorithm',

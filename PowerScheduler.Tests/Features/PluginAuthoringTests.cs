@@ -208,4 +208,20 @@ public sealed class PluginAuthoringTests
         outcome.Succeeded.ShouldBeFalse();
         outcome.Errors.ShouldContain(error => error.Contains("longer than", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task TheExampleInTheGuide_CompilesAndPassesTheTestRun()
+    {
+        var text = PluginAuthoringGuide.Text;
+        var from = text.IndexOf("EXAMPLE FACTOR", StringComparison.Ordinal);
+        var to = text.IndexOf("WORKFLOW", StringComparison.Ordinal);
+        var example = text[(from + "EXAMPLE FACTOR".Length)..to];
+
+        var compiled = Compile(example);
+        compiled.Errors.ShouldBeEmpty();
+
+        var outcome = await PluginSmokeTest.RunAsync(compiled.Assembly!, PluginKind.Factor, CancellationToken.None);
+        outcome.Errors.ShouldBeEmpty();
+        outcome.Key.ShouldBe("weekend");
+    }
 }

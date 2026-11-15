@@ -100,6 +100,8 @@ export const uk = {
     cancel: 'Скасувати',
     confirmed: 'Підтверджено',
     cancelled: 'Скасовано',
+    showCode: 'Показати весь код',
+    hideCode: 'Згорнути код',
     clear: 'Нова розмова',
     errors: {
       'not-configured': 'ШІ не налаштований.',
@@ -109,6 +111,10 @@ export const uk = {
       failed: 'Не вдалося надіслати повідомлення.',
     },
     args: {
+      kind: 'Тип',
+      nameUk: 'Назва (укр.)',
+      nameEn: 'Назва (англ.)',
+      code: 'Код',
       region: 'Область',
       capacityMw: 'Потужність, МВт',
       factorKey: 'Чинник',
@@ -129,6 +135,7 @@ export const uk = {
       loadMw: 'Навантаження, МВт',
     },
     tools: {
+      create_plugin: 'Створити плагін',
       set_region_capacity: 'Змінити потужність області',
       set_factor_weight: 'Змінити вагу чинника',
       select_algorithm: 'Обрати алгоритм',

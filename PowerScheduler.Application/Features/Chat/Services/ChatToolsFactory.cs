@@ -1,4 +1,7 @@
 using System.ComponentModel;
+using PowerScheduler.Application.Features.PluginAuthoring.Services;
+using PowerScheduler.Application.Features.PluginAuthoring.Dtos;
+using PowerScheduler.Application.Features.PluginAuthoring;
 using FluentValidation;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +51,7 @@ public sealed class ChatToolsFactory
     private readonly ISettingsService _settings;
     private readonly IGridSectorsService _sectors;
     private readonly IConsumerQueuesService _queues;
+    private readonly IPluginAuthoringService _authoring;
     private readonly IServiceProvider _services;
     private readonly IClock _clock;
     private readonly ILogger<ChatToolsFactory> _logger;
@@ -63,6 +67,7 @@ public sealed class ChatToolsFactory
         ISettingsService settings,
         IGridSectorsService sectors,
         IConsumerQueuesService queues,
+        IPluginAuthoringService authoring,
         IServiceProvider services,
         IClock clock,
         ILogger<ChatToolsFactory> logger)
@@ -77,6 +82,7 @@ public sealed class ChatToolsFactory
         _settings = settings;
         _sectors = sectors;
         _queues = queues;
+        _authoring = authoring;
         _services = services;
         _clock = clock;
         _logger = logger;
@@ -129,6 +135,10 @@ public sealed class ChatToolsFactory
         yield return ("select_algorithm", "Make an algorithm the active one.", SelectAlgorithmAsync);
         yield return ("generate_schedules", "Start schedule generation for all regions now (the same as the daily run).", GenerateSchedulesAsync);
         yield return ("update_generation_settings", "Change generation settings; omitted values stay as they are.", UpdateGenerationSettingsAsync);
+
+        yield return ("get_plugin_authoring_guide", "How to write a factor or an algorithm plugin: the contract, the rules and an example. Read it before writing a plugin.", GetPluginAuthoringGuide);
+        yield return ("check_plugin_code", "Compile and analyse plugin code without running it; returns the errors to fix.", CheckPluginCodeAsync);
+        yield return ("create_plugin", "Create a plugin from C# code. The admin confirms the code; the plugin is created switched off.", CreatePluginAsync);
 
         yield return ("set_plugin_enabled", "Enable or disable a plugin.", SetPluginEnabledAsync);
         yield return ("add_grid_sector", "Add a grid sector to a region.", AddGridSectorAsync);
@@ -542,6 +552,41 @@ public sealed class ChatToolsFactory
     {
         return DeleteOutcome(await _queues.DeleteAsync(queueId, cancellationToken));
     }
+
+    // ---- plugin authoring (admin)
+
+    private static object GetPluginAuthoringGuide() => new { guide = PluginAuthoringGuide.Text };
+
+    private async Task<object> CheckPluginCodeAsync(
+        [Description("factor or solver.")] string kind,
+        [Description("The full C# source of the plugin.")] string code,
+        CancellationToken cancellationToken)
+    {
+        var result = await _authoring.CheckAsync(
+            new AuthorPluginRequest { Kind = ParseKind(kind), NameUk = "Перевірка", NameEn = "Check", Code = code },
+            cancellationToken);
+        return new { ok = result.Succeeded, errors = result.Errors };
+    }
+
+    private async Task<object> CreatePluginAsync(
+        [Description("factor or solver.")] string kind,
+        [Description("The plugin name in Ukrainian.")] string nameUk,
+        [Description("The plugin name in English.")] string nameEn,
+        [Description("The full C# source of the plugin.")] string code,
+        CancellationToken cancellationToken)
+    {
+        var result = await _authoring.CreateAsync(
+            new AuthorPluginRequest { Kind = ParseKind(kind), NameUk = nameUk, NameEn = nameEn, Code = code },
+            cancellationToken);
+        return result.Succeeded
+            ? new { ok = true, plugin = result.Plugin?.Name.En, enabled = result.Plugin?.Enabled, errors = result.Errors }
+            : new { ok = false, plugin = (string?)null, enabled = (bool?)null, errors = result.Errors };
+    }
+
+    private static PluginKind ParseKind(string kind) =>
+        Enum.TryParse<PluginKind>(kind?.Trim(), ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
+            ? parsed
+            : throw new DomainException("The kind must be 'factor' or 'solver'.");
 
     // ---- helpers
 

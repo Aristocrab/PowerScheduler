@@ -307,6 +307,12 @@ body,
   background: var(--ps-surface-2);
 }
 
+.ps-chat-code {
+  font-size: 11px;
+  white-space: pre;
+  overflow-x: auto;
+}
+
 .ps-chat-input {
   display: flex;
   align-items: flex-end;
