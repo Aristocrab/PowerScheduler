@@ -482,3 +482,5 @@ $RECYCLE.BIN/
 *.swp
 .claude
 .mcp.json
+.agents
+skills-lock.json

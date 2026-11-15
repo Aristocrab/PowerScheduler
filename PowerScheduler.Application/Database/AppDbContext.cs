@@ -33,6 +33,10 @@ public sealed class AppDbContext : DbContext
 
     public DbSet<ScheduleConstraint> ScheduleConstraints => Set<ScheduleConstraint>();
 
+    public DbSet<ScheduleCalculationJob> ScheduleCalculationJobs => Set<ScheduleCalculationJob>();
+
+    public DbSet<Plugin> Plugins => Set<Plugin>();
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

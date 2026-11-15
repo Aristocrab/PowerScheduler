@@ -5,9 +5,13 @@ using NodaTime;
 using NodaTime.Serialization.SystemTextJson;
 using PowerScheduler.Application;
 using PowerScheduler.Application.Database;
+using PowerScheduler.Application.Features.Calculations;
+using PowerScheduler.Application.Features.Calculations.Interfaces;
 using PowerScheduler.Application.Features.Factors;
 using PowerScheduler.Application.Features.Factors.Interfaces;
 using PowerScheduler.Application.Features.Factors.Services;
+using PowerScheduler.Application.Features.Plugins;
+using PowerScheduler.Application.Features.Plugins.Services;
 using PowerScheduler.Application.Features.Users.Services;
 using PowerScheduler.WebApi.Infrastructure;
 using PowerScheduler.WebApi.Infrastructure.Auth;
@@ -36,6 +40,15 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection(WeatherOptions.SectionName));
 builder.Services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>();
 builder.Services.AddBuiltInFactors();
+builder.Services.AddBuiltInSolvers();
+
+var pluginsFolder = Path.GetFullPath(
+    builder.Configuration["Plugins:Folder"] ?? "plugins",
+    builder.Environment.ContentRootPath);
+builder.Services.AddPlugins(pluginsFolder);
+
+builder.Services.AddSingleton<ICalculationQueue, ChannelCalculationQueue>();
+builder.Services.AddHostedService<CalculationWorker>();
 
 builder.Services.AddValidatorsFromAssemblyContaining<ApplicationAssemblyMarker>();
 
@@ -48,6 +61,7 @@ builder.Services.Scan(scan => scan
 builder.Services
     .AddControllers(options =>
     {
+        options.SuppressAsyncSuffixInActionNames = false;
         options.Filters.Add<FluentValidationActionFilter>();
         options.ModelBinderProviders.Insert(0, new NodaTimeModelBinderProvider());
     })
@@ -68,11 +82,15 @@ await using (var scope = app.Services.CreateAsyncScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.MigrateAsync();
 
+    var pluginsService = scope.ServiceProvider.GetRequiredService<IPluginsService>();
+    var loadedPlugins = await pluginsService.SyncLoadedPluginsAsync(CancellationToken.None);
+    app.Logger.LogInformation("Loaded {Count} plugin(s) from '{Folder}'", loadedPlugins, pluginsFolder);
+
     var factorsService = scope.ServiceProvider.GetRequiredService<IFactorsService>();
     var addedFactors = await factorsService.SyncRegisteredFactorsAsync(CancellationToken.None);
     if (addedFactors > 0)
     {
-        app.Logger.LogInformation("Registered {Count} new factor(s) with default weights.", addedFactors);
+        app.Logger.LogInformation("Registered {Count} new factor(s) with default weights", addedFactors);
     }
 
     var seedUsername = app.Configuration["SeedAdmin:Username"];
@@ -82,7 +100,7 @@ await using (var scope = app.Services.CreateAsyncScope())
         var usersService = scope.ServiceProvider.GetRequiredService<IUsersService>();
         if (await usersService.EnsureAdminAsync(seedUsername, seedPassword, CancellationToken.None))
         {
-            app.Logger.LogInformation("Seeded initial admin user '{Username}'.", seedUsername);
+            app.Logger.LogInformation("Seeded initial admin user '{Username}'", seedUsername);
         }
     }
 }

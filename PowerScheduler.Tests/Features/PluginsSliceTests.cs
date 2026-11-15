@@ -1,0 +1,309 @@
+using Mapster;
+using Microsoft.Extensions.DependencyInjection;
+using NodaTime;
+using PowerScheduler.Application.Features.Calculations;
+using PowerScheduler.Application.Features.Factors;
+using PowerScheduler.Application.Features.Factors.BuiltIn;
+using PowerScheduler.Application.Features.Plugins;
+using PowerScheduler.Application.Features.Plugins.Dtos;
+using PowerScheduler.Application.Features.Plugins.Interfaces;
+using PowerScheduler.Application.Features.Plugins.Loading;
+using PowerScheduler.PluginContract;
+using Shouldly;
+
+namespace PowerScheduler.Tests.Features;
+
+public sealed class PluginsSliceTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "powerscheduler-tests-" + Guid.NewGuid().ToString("N"));
+
+    public PluginsSliceTests()
+    {
+        Directory.CreateDirectory(_folder);
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Loaded assemblies stay locked until the process exits.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Same as above.
+        }
+    }
+
+    private sealed class StubFactor : IScheduleFactor
+    {
+        public StubFactor(string key)
+        {
+            Key = key;
+        }
+
+        public string Key { get; }
+
+        public string DisplayName => Key;
+
+        public double DefaultWeight => 0.5;
+
+        public Task<FactorResult> EvaluateAsync(FactorContext context, CancellationToken cancellationToken) =>
+            Task.FromResult(new FactorResult { FactorKey = Key, Scores = [] });
+    }
+
+    private sealed class StubSolver : IScheduleSolver
+    {
+        public StubSolver(string key)
+        {
+            Key = key;
+        }
+
+        public string Key { get; }
+
+        public string DisplayName => Key;
+
+        public Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken) =>
+            Task.FromResult(new SchedulingSolution { Assignments = [] });
+    }
+
+    private static LoadedPlugin Candidate(
+        string file,
+        IReadOnlyList<IScheduleFactor>? factors = null,
+        IReadOnlyList<IScheduleSolver>? solvers = null) => new()
+    {
+        FileName = file,
+        Name = Path.GetFileNameWithoutExtension(file),
+        Version = "1.0.0.0",
+        Factors = factors ?? [],
+        Solvers = solvers ?? []
+    };
+
+    private string CopyHostAssemblyAsPlugin(string fileName)
+    {
+        var path = Path.Combine(_folder, fileName);
+        File.Copy(typeof(NightHoursFactor).Assembly.Location, path);
+        return path;
+    }
+
+    [Fact]
+    public void Loader_ReturnsNothingForMissingFolder()
+    {
+        PluginLoader.LoadFolder(Path.Combine(_folder, "does-not-exist")).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Loader_ReportsBrokenDllWithoutThrowing()
+    {
+        File.WriteAllText(Path.Combine(_folder, "broken.dll"), "this is not an assembly");
+
+        var plugin = PluginLoader.LoadFolder(_folder).Single();
+
+        plugin.FileName.ShouldBe("broken.dll");
+        plugin.Name.ShouldBe("broken");
+        plugin.Error.ShouldNotBeNullOrWhiteSpace();
+        plugin.Factors.ShouldBeEmpty();
+        plugin.Solvers.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Loader_InstantiatesFactorsAndSolversFromIsolatedContext()
+    {
+        CopyHostAssemblyAsPlugin("sample.dll");
+
+        var plugin = PluginLoader.LoadFolder(_folder).Single();
+
+        plugin.Error.ShouldBeNull();
+        plugin.Name.ShouldBe("PowerScheduler.Application");
+        plugin.Factors.Select(f => f.Key).ShouldContain(NightHoursFactor.FactorKey);
+        plugin.Solvers.Select(s => s.Key).ShouldContain("weighted-greedy");
+        plugin.Warnings.ShouldContain(w => w.Contains("parameterless constructor"));
+
+        var factor = plugin.Factors.Single(f => f.Key == NightHoursFactor.FactorKey);
+        factor.GetType().ShouldNotBe(typeof(NightHoursFactor));
+        System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(factor.GetType().Assembly)
+            .ShouldBeOfType<PluginLoadContext>();
+        factor.ShouldBeAssignableTo<IScheduleFactor>();
+    }
+
+    [Fact]
+    public async Task Loader_PluginFactorsAreUsableThroughTheSharedContract()
+    {
+        CopyHostAssemblyAsPlugin("sample.dll");
+        var factor = PluginLoader.LoadFolder(_folder).Single().Factors.Single(f => f.Key == NightHoursFactor.FactorKey);
+
+        var start = Instant.FromUtc(2026, 1, 1, 0, 0);
+        var result = await factor.EvaluateAsync(
+            new FactorContext
+            {
+                RegionId = Guid.NewGuid(),
+                RegionCode = "kyiv",
+                TimeZone = DateTimeZone.Utc,
+                Period = new Interval(start, start + Duration.FromHours(2)),
+                Slots = [new SlotDescriptor { Index = 0, Interval = new Interval(start, start + Duration.FromHours(1)) }]
+            },
+            CancellationToken.None);
+
+        result.Scores.Single().Tolerance.ShouldBe(1.0);
+    }
+
+    [Fact]
+    public void AddPlugins_RegistersAcceptedKeysAndExposesRegistry()
+    {
+        var services = new ServiceCollection();
+        services.AddPlugins(
+        [
+            Candidate(
+                "acme.dll",
+                [new StubFactor("acme-factor")],
+                [new StubSolver("acme-solver")])
+        ]);
+
+        using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredKeyedService<IScheduleFactor>("acme-factor").Key.ShouldBe("acme-factor");
+        provider.GetRequiredKeyedService<IScheduleSolver>("acme-solver").Key.ShouldBe("acme-solver");
+        provider.GetServices<IScheduleFactor>().Select(f => f.Key).ShouldBe(["acme-factor"]);
+        provider.GetServices<IScheduleSolver>().Select(s => s.Key).ShouldBe(["acme-solver"]);
+
+        var registered = provider.GetRequiredService<IPluginRegistry>().Plugins.Single();
+        registered.Factors.Count.ShouldBe(1);
+        registered.Solvers.Count.ShouldBe(1);
+        registered.Warnings.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AddPlugins_RejectsKeysClashingWithBuiltIns()
+    {
+        var services = new ServiceCollection();
+        services.AddBuiltInFactors();
+        services.AddBuiltInSolvers();
+        services.AddPlugins(
+        [
+            Candidate(
+                "evil.dll",
+                [new StubFactor(WeatherFactor.FactorKey), new StubFactor("fresh-factor")],
+                [new StubSolver("weighted-greedy")])
+        ]);
+
+        using var provider = services.BuildServiceProvider();
+
+        var registered = provider.GetRequiredService<IPluginRegistry>().Plugins.Single();
+        registered.Factors.Select(f => f.Key).ShouldBe(["fresh-factor"]);
+        registered.Solvers.ShouldBeEmpty();
+        registered.Warnings.Count.ShouldBe(2);
+        registered.Warnings.ShouldAllBe(w => w.Contains("already registered"));
+        provider.GetRequiredKeyedService<IScheduleSolver>("weighted-greedy").ShouldBeOfType<
+            PowerScheduler.Application.Features.Calculations.Solvers.WeightedGreedySolver>();
+    }
+
+    [Fact]
+    public void AddPlugins_RejectsDuplicateKeysAcrossPlugins()
+    {
+        var services = new ServiceCollection();
+        services.AddPlugins(
+        [
+            Candidate("first.dll", [new StubFactor("shared-key")]),
+            Candidate("second.dll", [new StubFactor("shared-key")])
+        ]);
+
+        using var provider = services.BuildServiceProvider();
+        var plugins = provider.GetRequiredService<IPluginRegistry>().Plugins;
+
+        plugins[0].Factors.Count.ShouldBe(1);
+        plugins[1].Factors.ShouldBeEmpty();
+        plugins[1].Warnings.ShouldHaveSingleItem();
+        provider.GetServices<IScheduleFactor>().Count().ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("Not Kebab")]
+    [InlineData("under_score")]
+    [InlineData("")]
+    public void AddPlugins_RejectsInvalidKeys(string key)
+    {
+        var services = new ServiceCollection();
+        services.AddPlugins([Candidate("bad.dll", [new StubFactor(key)], [new StubSolver(key)])]);
+
+        using var provider = services.BuildServiceProvider();
+        var plugin = provider.GetRequiredService<IPluginRegistry>().Plugins.Single();
+
+        plugin.Factors.ShouldBeEmpty();
+        plugin.Solvers.ShouldBeEmpty();
+        plugin.Warnings.Count.ShouldBe(2);
+        provider.GetServices<IScheduleFactor>().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AddPlugins_KeepsFailedPluginsInRegistryWithoutRegisteringAnything()
+    {
+        var services = new ServiceCollection();
+        services.AddPlugins(
+        [
+            new LoadedPlugin { FileName = "bad.dll", Name = "bad", Version = "unknown", Error = "BadImageFormat" }
+        ]);
+
+        using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IPluginRegistry>().Plugins.Single().Error.ShouldBe("BadImageFormat");
+        provider.GetServices<IScheduleFactor>().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void AddPlugins_WithEmptyFolder_RegistersEmptyRegistry()
+    {
+        var services = new ServiceCollection();
+        services.AddPlugins(_folder);
+
+        using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IPluginRegistry>().Plugins.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void BuiltInSolvers_AreRegisteredByKey()
+    {
+        var services = new ServiceCollection();
+        services.AddBuiltInSolvers();
+
+        using var provider = services.BuildServiceProvider();
+
+        provider.GetRequiredKeyedService<IScheduleSolver>("round-robin-fairness").ShouldNotBeNull();
+        provider.GetRequiredKeyedService<IScheduleSolver>("weighted-greedy").ShouldNotBeNull();
+        provider.GetServices<IScheduleSolver>().Count().ShouldBe(2);
+    }
+
+    [Fact]
+    public void AddScheduleSolver_RejectsInvalidKey()
+    {
+        Should.Throw<ArgumentException>(() => new ServiceCollection().AddScheduleSolver<StubSolverWithDefaultCtor>("Bad Key"));
+    }
+
+    private sealed class StubSolverWithDefaultCtor : IScheduleSolver
+    {
+        public string Key => "x";
+
+        public string DisplayName => "x";
+
+        public Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken) =>
+            Task.FromResult(new SchedulingSolution { Assignments = [] });
+    }
+
+    [Fact]
+    public void Plugin_AdaptsToResponse()
+    {
+        var plugin = PowerScheduler.Domain.Entities.Plugin.Create("acme.dll", "Acme", "1.0.0.0", ["f"], ["s"]);
+
+        var response = plugin.Adapt<PluginResponse>();
+
+        response.Id.ShouldBe(plugin.Id);
+        response.FileName.ShouldBe("acme.dll");
+        response.Enabled.ShouldBeTrue();
+        response.Loaded.ShouldBeTrue();
+        response.FactorKeys.ShouldBe(["f"]);
+        response.SolverKeys.ShouldBe(["s"]);
+    }
+}

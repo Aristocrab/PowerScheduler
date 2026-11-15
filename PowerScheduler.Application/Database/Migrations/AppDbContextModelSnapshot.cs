@@ -154,6 +154,58 @@ namespace PowerScheduler.Application.Database.Migrations
                     b.ToTable("grid_sectors", (string)null);
                 });
 
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.Plugin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<string[]>("FactorKeys")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.Property<string>("LoadError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<bool>("Loaded")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.PrimitiveCollection<string[]>("SolverKeys")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<Instant>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileName")
+                        .IsUnique();
+
+                    b.ToTable("plugins", (string)null);
+                });
+
             modelBuilder.Entity("PowerScheduler.Domain.Entities.PublicHoliday", b =>
                 {
                     b.Property<Guid>("Id")
@@ -287,6 +339,65 @@ namespace PowerScheduler.Application.Database.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("schedules", (string)null);
+                });
+
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.ScheduleCalculationJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Instant?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MaxConcurrentQueues")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OutageSlotsPerQueue")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ResultSlotCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ScheduleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Duration>("SlotLength")
+                        .HasColumnType("interval");
+
+                    b.Property<string>("SolverKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Instant?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Instant>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<string[]>("Warnings")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScheduleId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("schedule_calculation_jobs", (string)null);
                 });
 
             modelBuilder.Entity("PowerScheduler.Domain.Entities.ScheduleConstraint", b =>

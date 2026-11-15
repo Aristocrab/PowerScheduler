@@ -63,7 +63,7 @@ public sealed class WeatherFactor : IScheduleFactor
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException
                                        && !cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning(ex, "Weather forecast for region {RegionCode} is unavailable.", context.RegionCode);
+            _logger.LogWarning(ex, "Weather forecast for region {RegionCode} is unavailable", context.RegionCode);
             return [];
         }
     }

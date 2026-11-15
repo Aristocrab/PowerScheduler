@@ -15,4 +15,8 @@ public sealed class SchedulingProblem
     public required IReadOnlyList<ConstraintDescriptor> Constraints { get; init; }
 
     public required IReadOnlyList<WeightedFactorScores> FactorScores { get; init; }
+
+    public int OutageSlotsPerQueue { get; init; } = 1;
+
+    public int MaxConcurrentQueues { get; init; } = 1;
 }
