@@ -1,8 +1,9 @@
-import { Button, Group, Slider, Stack, Switch, Text } from '@mantine/core'
+import { Button, Group, Slider, Stack, Switch, Table, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CreateWithAi } from '@/features/chat/CreateWithAi'
+import { useCanCreateWithAi } from '@/features/chat/useCanCreateWithAi'
 import { PluginSource } from '@/features/plugins/PluginLink'
 import { api } from '@/shared/api/http'
 import type { Factor, PagedResult } from '@/shared/api/types'
@@ -14,6 +15,7 @@ import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 
 export function FactorsPage() {
   const { t, i18n } = useTranslation()
+  const canCreateWithAi = useCanCreateWithAi()
   const [page, setPage] = usePageParam()
   const factors = useQuery({
     queryKey: ['factors', page],
@@ -47,8 +49,18 @@ export function FactorsPage() {
             cell: (f) => <WeightEditor key={`${f.id}-${f.weight.updatedAt}-${String(f.plugin?.enabled)}`} factor={f} />,
           },
         ]}
+        appendRow={
+          canCreateWithAi ? (
+            <Table.Tr key="create-factor-with-ai">
+              <Table.Td>
+                <CreateWithAi kind="factor" inTable />
+              </Table.Td>
+              <Table.Td />
+              <Table.Td />
+            </Table.Tr>
+          ) : null
+        }
       />
-      <CreateWithAi kind="factor" />
     </>
   )
 }

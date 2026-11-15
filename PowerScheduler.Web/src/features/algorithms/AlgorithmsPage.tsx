@@ -1,7 +1,8 @@
-import { Alert, Radio, Stack, Text } from '@mantine/core'
+import { Alert, Radio, Stack, Table, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { CreateWithAi } from '@/features/chat/CreateWithAi'
+import { useCanCreateWithAi } from '@/features/chat/useCanCreateWithAi'
 import { PluginSource } from '@/features/plugins/PluginLink'
 import { api } from '@/shared/api/http'
 import type { Algorithm, PagedResult } from '@/shared/api/types'
@@ -14,6 +15,7 @@ import { StatusText } from '@/shared/ui/StatusText'
 
 export function AlgorithmsPage() {
   const { t, i18n } = useTranslation()
+  const canCreateWithAi = useCanCreateWithAi()
   const client = useQueryClient()
   const [page, setPage] = usePageParam()
   const algorithms = useQuery({
@@ -87,8 +89,19 @@ export function AlgorithmsPage() {
               ),
           },
         ]}
+        appendRow={
+          canCreateWithAi ? (
+            <Table.Tr key="create-algorithm-with-ai">
+              <Table.Td />
+              <Table.Td>
+                <CreateWithAi kind="solver" inTable />
+              </Table.Td>
+              <Table.Td />
+              <Table.Td />
+            </Table.Tr>
+          ) : null
+        }
       />
-      <CreateWithAi kind="solver" />
     </Stack>
   )
 }

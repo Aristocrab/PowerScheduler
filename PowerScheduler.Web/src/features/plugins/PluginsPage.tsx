@@ -1,4 +1,4 @@
-import { Alert, Group, Loader, Stack, Switch, Text } from '@mantine/core'
+import { Alert, Group, Loader, Stack, Switch, Table, Text } from '@mantine/core'
 import { Dropzone } from '@mantine/dropzone'
 import { IconPuzzle, IconUpload } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '@/shared/api/http'
 import type { PagedResult, Plugin } from '@/shared/api/types'
 import { CreateWithAi } from '@/features/chat/CreateWithAi'
+import { useCanCreateWithAi } from '@/features/chat/useCanCreateWithAi'
 import { DataTable } from '@/shared/ui/DataTable'
 import { notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
@@ -15,6 +16,7 @@ import { PluginLink } from './PluginLink'
 
 export function PluginsPage() {
   const { t } = useTranslation()
+  const canCreateWithAi = useCanCreateWithAi()
   const client = useQueryClient()
   const [page, setPage] = usePageParam()
   const plugins = useQuery({
@@ -121,8 +123,20 @@ export function PluginsPage() {
               ),
           },
         ]}
+        appendRow={
+          canCreateWithAi ? (
+            <Table.Tr key="create-plugin-with-ai">
+              <Table.Td>
+                <CreateWithAi kind="plugin" inTable />
+              </Table.Td>
+              <Table.Td />
+              <Table.Td />
+              <Table.Td />
+              <Table.Td />
+            </Table.Tr>
+          ) : null
+        }
       />
-      <CreateWithAi kind="plugin" />
     </Stack>
   )
 }

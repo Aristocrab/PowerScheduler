@@ -17,9 +17,10 @@ interface Props<T> {
   rowKey: (row: T) => string
   page: number
   onPageChange: (page: number) => void
+  appendRow?: ReactNode
 }
 
-export function DataTable<T>({ query, columns, rowKey, page, onPageChange }: Props<T>) {
+export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appendRow }: Props<T>) {
   const { t } = useTranslation()
   return (
     <QueryState query={query}>
@@ -36,7 +37,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange }: Pro
         return (
           <>
             {pager && <div style={{ margin: 'calc(var(--mantine-spacing-sm) / 2) 0' }}>{pager}</div>}
-            {data.items.length === 0 ? (
+            {data.items.length === 0 && !appendRow ? (
               <Center py="xl">
                 <Text c="dimmed">{t('common.empty')}</Text>
               </Center>
@@ -60,6 +61,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange }: Pro
                         ))}
                       </Table.Tr>
                     ))}
+                    {appendRow}
                   </Table.Tbody>
                 </Table>
               </Table.ScrollContainer>

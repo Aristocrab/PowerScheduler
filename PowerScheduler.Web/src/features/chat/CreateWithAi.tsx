@@ -1,8 +1,7 @@
 import { Button } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { isAdmin, useSession } from '@/shared/auth/session'
 import { useChatStore } from './chatStore'
-import { useChatAvailable } from './useChatAvailable'
+import { useCanCreateWithAi } from './useCanCreateWithAi'
 
 export type CreatableKind = 'factor' | 'solver' | 'plugin'
 
@@ -11,16 +10,23 @@ export type CreatableKind = 'factor' | 'solver' | 'plugin'
  * chat with "Створи чинник " already typed. Only shown when the AI is configured, and only to admins, who are
  * the only ones the chat lets create plugins.
  */
-export function CreateWithAi({ kind }: { kind: CreatableKind }) {
+export function CreateWithAi({ kind, inTable = false }: { kind: CreatableKind; inTable?: boolean }) {
   const { t } = useTranslation()
-  const available = useChatAvailable()
-  const admin = isAdmin(useSession((s) => s.role))
+  const canCreate = useCanCreateWithAi()
   const openWith = useChatStore((s) => s.openWith)
 
-  if (!available || !admin) return null
+  if (!canCreate) return null
 
   return (
-    <Button variant="subtle" size="compact-sm" mt="sm" onClick={() => openWith(t(`chat.createPhrase.${kind}`))}>
+    <Button
+      variant="transparent"
+      size="compact-sm"
+      mt={inTable ? 0 : 'sm'}
+      p={inTable ? 0 : undefined}
+      c="blue"
+      fw={400}
+      onClick={() => openWith(t(`chat.createPhrase.${kind}`))}
+    >
       {t(`chat.createWithAi.${kind}`)}
     </Button>
   )
