@@ -228,3 +228,14 @@ body,
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* Switches, radios and checkboxes show a pointer over the control and its label; disabled ones keep the
+   browser's "not allowed" cursor. */
+.mantine-Switch-root:not(:has(input:disabled)),
+.mantine-Switch-root:not(:has(input:disabled)) *,
+.mantine-Radio-root:not(:has(input:disabled)),
+.mantine-Radio-root:not(:has(input:disabled)) *,
+.mantine-Checkbox-root:not(:has(input:disabled)),
+.mantine-Checkbox-root:not(:has(input:disabled)) * {
+  cursor: pointer;
+}
