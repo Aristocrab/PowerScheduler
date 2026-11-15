@@ -16,7 +16,7 @@ export function App() {
 
   return (
     <>
-      <MantineProvider theme={theme} defaultColorScheme="dark">
+      <MantineProvider theme={theme} forceColorScheme="dark">
         <ModalsProvider>
           <QueryClientProvider client={queryClient}>
             <Notifications position="bottom-right" />

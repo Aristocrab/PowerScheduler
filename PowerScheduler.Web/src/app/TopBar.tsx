@@ -1,14 +1,10 @@
 import {
-  ActionIcon,
   Button,
   Group,
   Menu,
   SegmentedControl,
   Text,
-  useComputedColorScheme,
-  useMantineColorScheme,
 } from '@mantine/core'
-import { IconMoon, IconSun } from '@tabler/icons-react'
 import { DateTime } from 'luxon'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -48,8 +44,6 @@ export function TopBar() {
   const overview = useOverview()
   const regions = useRegionMaps()
   const { username, role, clear } = useSession()
-  const { setColorScheme } = useMantineColorScheme()
-  const scheme = useComputedColorScheme('dark')
 
   const outage = (regions.data ?? []).reduce((sum, r) => sum + outageLoadMw(r), 0)
   const withoutPower = overview.data?.queuesWithoutPowerNow
@@ -94,14 +88,6 @@ export function TopBar() {
             { value: 'en', label: 'EN' },
           ]}
         />
-
-        <ActionIcon
-          variant="default"
-          onClick={() => setColorScheme(scheme === 'dark' ? 'light' : 'dark')}
-          aria-label={scheme === 'dark' ? t('topbar.lightMode') : t('topbar.darkMode')}
-        >
-          {scheme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}
-        </ActionIcon>
 
         {username && role ? (
           <Menu position="bottom-end">
