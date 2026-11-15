@@ -1,0 +1,211 @@
+using PowerScheduler.Application.Features.PluginAuthoring;
+using PowerScheduler.Domain.Enums;
+using Shouldly;
+
+namespace PowerScheduler.Tests.Features;
+
+public sealed class PluginAuthoringTests
+{
+    private const string GoodFactor = """
+        using System.Collections.Generic;
+        using System.Linq;
+        using System.Threading;
+        using System.Threading.Tasks;
+        using PowerScheduler.PluginContract;
+
+        public sealed class RainRiskFactor : IScheduleFactor
+        {
+            public string Key => "rain-risk";
+
+            public IReadOnlyDictionary<string, string> DisplayNames { get; } = new Dictionary<string, string>
+            {
+                ["uk"] = "Ризик дощу",
+                ["en"] = "Rain risk"
+            };
+
+            public double DefaultWeight => 0.4;
+
+            public Task<FactorResult> EvaluateAsync(FactorContext context, CancellationToken cancellationToken)
+            {
+                var scores = context.Slots
+                    .Select(slot => new SlotScore { SlotIndex = slot.Index, Tolerance = slot.Index % 2 == 0 ? 1.0 : 0.25 })
+                    .ToList();
+                return Task.FromResult(new FactorResult { FactorKey = Key, Scores = scores });
+            }
+        }
+        """;
+
+    private const string GoodSolver = """
+        using System.Collections.Generic;
+        using System.Linq;
+        using System.Threading;
+        using System.Threading.Tasks;
+        using PowerScheduler.PluginContract;
+
+        public sealed class FirstQueuesSolver : IScheduleSolver
+        {
+            public string Key => "first-queues";
+
+            public IReadOnlyDictionary<string, string> DisplayNames { get; } = new Dictionary<string, string>
+            {
+                ["uk"] = "Перші черги",
+                ["en"] = "First queues"
+            };
+
+            public Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken)
+            {
+                var assignments = new List<OutageAssignment>();
+                var candidates = problem.Queues
+                    .Where(queue => problem.AllowCriticalCuts || queue.PriorityLevel < 3)
+                    .OrderBy(queue => queue.PriorityLevel)
+                    .ThenBy(queue => queue.Number)
+                    .ToList();
+
+                foreach (var slot in problem.Slots)
+                {
+                    var covered = 0m;
+                    foreach (var queue in candidates)
+                    {
+                        if (covered >= problem.RequiredOutageLoadMw)
+                        {
+                            break;
+                        }
+
+                        covered += queue.LoadMw;
+                        assignments.Add(new OutageAssignment { QueueId = queue.QueueId, SlotIndex = slot.Index });
+                    }
+                }
+
+                return Task.FromResult(new SchedulingSolution { Assignments = assignments });
+            }
+        }
+        """;
+
+    private static PluginCompileOutcome Compile(string code) => PluginCompiler.Compile(code, "Тест", "Test");
+
+    [Fact]
+    public void Compiler_BuildsAFactorAndASolver()
+    {
+        Compile(GoodFactor).Succeeded.ShouldBeTrue(string.Join("; ", Compile(GoodFactor).Errors));
+        Compile(GoodSolver).Succeeded.ShouldBeTrue(string.Join("; ", Compile(GoodSolver).Errors));
+    }
+
+    [Fact]
+    public async Task SmokeTest_AcceptsAValidFactor()
+    {
+        var outcome = await PluginSmokeTest.RunAsync(Compile(GoodFactor).Assembly!, PluginKind.Factor, CancellationToken.None);
+
+        outcome.Errors.ShouldBeEmpty();
+        outcome.Key.ShouldBe("rain-risk");
+    }
+
+    [Fact]
+    public async Task SmokeTest_AcceptsAValidSolver()
+    {
+        var outcome = await PluginSmokeTest.RunAsync(Compile(GoodSolver).Assembly!, PluginKind.Solver, CancellationToken.None);
+
+        outcome.Errors.ShouldBeEmpty();
+        outcome.Key.ShouldBe("first-queues");
+    }
+
+    [Fact]
+    public async Task SmokeTest_RejectsAnImplementationOfTheWrongKind()
+    {
+        var outcome = await PluginSmokeTest.RunAsync(Compile(GoodFactor).Assembly!, PluginKind.Solver, CancellationToken.None);
+
+        outcome.Succeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Compiler_ReportsSyntaxAndTypeErrorsWithLineNumbers()
+    {
+        var outcome = Compile("public class Broken { int X = \"text\"; }");
+
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Errors.ShouldContain(error => error.StartsWith("line 1:", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("var text = System.IO.File.ReadAllText(\"/etc/passwd\");", "File")]
+    [InlineData("var client = new System.Net.Http.HttpClient();", "System.Net.Http")]
+    [InlineData("System.Diagnostics.Process.Start(\"cmd\");", "System.Diagnostics")]
+    [InlineData("var t = typeof(string);", "typeof")]
+    [InlineData("var t = new object().GetType();", "GetType")]
+    [InlineData("var v = System.Environment.GetEnvironmentVariable(\"PATH\");", "Environment")]
+    [InlineData("System.Threading.Tasks.Task.Run(() => 1);", "Task.Run")]
+    [InlineData("System.Threading.Thread.Sleep(1);", "Thread")]
+    [InlineData("var a = System.Reflection.Assembly.GetExecutingAssembly();", "System.Reflection")]
+    public void Analyzer_RejectsCodeThatReachesOutsideThePlugin(string statement, string expectedPart)
+    {
+        var code = "public class Evil\n{\n    public void Run()\n    {\n        " + statement + "\n    }\n}\n";
+
+        var outcome = Compile(code);
+
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Errors.ShouldContain(error => error.Contains(expectedPart, StringComparison.Ordinal), string.Join("; ", outcome.Errors));
+    }
+
+    [Fact]
+    public void Analyzer_RejectsNativeCallsAndAssemblyAttributes()
+    {
+        Compile("using System.Runtime.InteropServices;\npublic class N { [DllImport(\"kernel32\")] static extern int GetTickCount(); }")
+            .Succeeded.ShouldBeFalse();
+        Compile("[assembly: System.Reflection.AssemblyTitle(\"x\")]\npublic class N { }")
+            .Succeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Compiler_RejectsTooLongCode()
+    {
+        PluginCompiler.CheckLimits(new string('a', PluginCompiler.MaxBytes + 1)).ShouldNotBeNull();
+        PluginCompiler.CheckLimits(string.Join('\n', Enumerable.Repeat("//", PluginCompiler.MaxLines + 1))).ShouldNotBeNull();
+        PluginCompiler.CheckLimits("").ShouldNotBeNull();
+        PluginCompiler.CheckLimits("public class A { }").ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task SmokeTest_ReportsAnExceptionFromThePlugin()
+    {
+        var code = GoodFactor.Replace("return Task.FromResult(new FactorResult { FactorKey = Key, Scores = scores });", "throw new System.InvalidOperationException(\"boom\");");
+
+        var outcome = await PluginSmokeTest.RunAsync(Compile(code).Assembly!, PluginKind.Factor, CancellationToken.None);
+
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Errors.ShouldContain(error => error.Contains("boom", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SmokeTest_RejectsInvalidKeysAndScores()
+    {
+        var badKey = Compile(GoodFactor.Replace("\"rain-risk\"", "\"Rain Risk\""));
+        var badScore = Compile(GoodFactor.Replace("1.0 : 0.25", "7.0 : 0.25"));
+
+        (await PluginSmokeTest.RunAsync(badKey.Assembly!, PluginKind.Factor, CancellationToken.None)).Succeeded.ShouldBeFalse();
+        (await PluginSmokeTest.RunAsync(badScore.Assembly!, PluginKind.Factor, CancellationToken.None)).Succeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SmokeTest_RejectsASolverThatCutsCriticalQueuesWhenForbidden()
+    {
+        var code = GoodSolver
+            .Replace("problem.AllowCriticalCuts || queue.PriorityLevel < 3", "true")
+            .Replace(".OrderBy(queue => queue.PriorityLevel)", ".OrderByDescending(queue => queue.PriorityLevel)");
+
+        var outcome = await PluginSmokeTest.RunAsync(Compile(code).Assembly!, PluginKind.Solver, CancellationToken.None);
+
+        outcome.Succeeded.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SmokeTest_StopsAPluginThatNeverFinishes()
+    {
+        var code = GoodFactor.Replace(
+            "return Task.FromResult(new FactorResult { FactorKey = Key, Scores = scores });",
+            "return new TaskCompletionSource<FactorResult>().Task;");
+
+        var outcome = await PluginSmokeTest.RunAsync(Compile(code).Assembly!, PluginKind.Factor, CancellationToken.None);
+
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Errors.ShouldContain(error => error.Contains("longer than", StringComparison.Ordinal));
+    }
+}
