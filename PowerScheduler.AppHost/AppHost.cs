@@ -18,7 +18,14 @@ var webApi = builder.AddProject<Projects.PowerScheduler_WebApi>("webapi")
         url.DisplayText = "Scalar";
     });
 
+// The frontend always listens on the same port (5173), not on a random one chosen by the proxy, so a tunnel
+// such as ngrok can point at it between runs.
 builder.AddViteApp("frontend", "../PowerScheduler.Web")
+    .WithEndpoint("http", endpoint =>
+    {
+        endpoint.Port = 5173;
+        endpoint.IsProxied = false;
+    })
     .WithPnpm()
     .WithReference(webApi)
     .WaitFor(webApi);
