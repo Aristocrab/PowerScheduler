@@ -4,10 +4,15 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import type { RegionMap } from '@/shared/api/types'
 import { outageLoadMw } from '../regionCode'
 
+/** "Київська область" -> "Київська", "Kyiv Oblast" -> "Kyiv". */
+function shortRegionName(name: string): string {
+  return name.replace(/\s+(область|oblast)\.?$/i, '').trim() || name
+}
+
 export function TopRegionsChart({ regions }: { regions: RegionMap[] }) {
   const { t } = useTranslation()
   const data = regions
-    .map((r) => ({ name: r.name, load: Number(outageLoadMw(r).toFixed(1)) }))
+    .map((r) => ({ name: shortRegionName(r.name), load: Number(outageLoadMw(r).toFixed(1)) }))
     .sort((a, b) => b.load - a.load)
     .slice(0, 8)
 
