@@ -36,44 +36,23 @@ public sealed class CapacityAndSettingsTests
     }
 
     [Fact]
-    public void SettingsValidator_LimitsTheLengthOfUrlAndKey()
+    public void AiSettingsValidator_LimitsTheLengthOfUrlModelAndKey()
     {
-        var validator = new UpdateSettingsRequestValidator();
-        var ok = new UpdateSettingsRequest
-        {
-            DailyGenerationTime = new LocalTime(0, 5),
-            HorizonDays = 2,
-            SlotLengthMinutes = 60,
-            AutoGenerationEnabled = true,
-            AllowCriticalCuts = true,
-            AiBaseUrl = "https://api.example.com",
-            AiApiKey = "sk-test"
-        };
-        var longKey = new UpdateSettingsRequest
-        {
-            DailyGenerationTime = new LocalTime(0, 5),
-            HorizonDays = 2,
-            SlotLengthMinutes = 60,
-            AutoGenerationEnabled = true,
-            AllowCriticalCuts = true,
-            AiApiKey = new string('k', UpdateSettingsRequestValidator.ApiKeyMaxLength + 1)
-        };
-        var longUrl = new UpdateSettingsRequest
-        {
-            DailyGenerationTime = new LocalTime(0, 5),
-            HorizonDays = 2,
-            SlotLengthMinutes = 60,
-            AutoGenerationEnabled = true,
-            AllowCriticalCuts = true,
-            AiBaseUrl = "https://" + new string('a', 600)
-        };
+        var validator = new UpdateAiSettingsRequestValidator();
 
-        validator.Validate(ok).IsValid.ShouldBeTrue();
-        validator.Validate(longKey).IsValid.ShouldBeFalse();
-        validator.Validate(longUrl).IsValid.ShouldBeFalse();
+        validator.Validate(new UpdateAiSettingsRequest
+        {
+            AiBaseUrl = "https://api.example.com",
+            AiModel = "gpt-4o-mini",
+            AiApiKey = "sk-test"
+        }).IsValid.ShouldBeTrue();
+        validator.Validate(new UpdateAiSettingsRequest { AiApiKey = new string('k', UpdateAiSettingsRequestValidator.ApiKeyMaxLength + 1) })
+            .IsValid.ShouldBeFalse();
+        validator.Validate(new UpdateAiSettingsRequest { AiBaseUrl = "https://" + new string('a', 600) }).IsValid.ShouldBeFalse();
+        validator.Validate(new UpdateAiSettingsRequest { AiModel = new string('m', 101) }).IsValid.ShouldBeFalse();
     }
 
-    private static UpdateSettingsRequest Generation(int horizon, int slot) => new()
+    private static UpdateGenerationSettingsRequest Generation(int horizon, int slot) => new()
     {
         DailyGenerationTime = new LocalTime(0, 5),
         HorizonDays = horizon,
@@ -91,8 +70,8 @@ public sealed class CapacityAndSettingsTests
     [InlineData(2, 45, false)]
     [InlineData(2, 5, false)]
     [InlineData(2, 120, false)]
-    public void SettingsValidator_BoundsHorizonAndSlotLength(int horizon, int slot, bool valid)
+    public void GenerationValidator_BoundsHorizonAndSlotLength(int horizon, int slot, bool valid)
     {
-        new UpdateSettingsRequestValidator().Validate(Generation(horizon, slot)).IsValid.ShouldBe(valid);
+        new UpdateGenerationSettingsRequestValidator().Validate(Generation(horizon, slot)).IsValid.ShouldBe(valid);
     }
 }

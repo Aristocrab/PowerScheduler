@@ -137,6 +137,7 @@ export interface Settings {
   autoGenerationEnabled: boolean
   allowCriticalCuts: boolean
   aiBaseUrl?: string | null
+  aiModel?: string | null
   aiApiKeyConfigured: boolean
 }
 export interface Schedule {

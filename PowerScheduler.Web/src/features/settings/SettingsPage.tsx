@@ -12,7 +12,6 @@ import { PageHeader } from '@/shared/ui/PageHeader'
 import { QueryState } from '@/shared/ui/QueryState'
 
 const SETTINGS_KEY = ['settings']
-
 const SLOT_LENGTHS = ['15', '30', '60']
 
 export function SettingsPage() {
@@ -22,7 +21,14 @@ export function SettingsPage() {
   return (
     <Stack gap="md">
       <PageHeader title={t('nav.settings')} />
-      <QueryState query={settings}>{(data) => <SettingsForm key={JSON.stringify(data)} settings={data} />}</QueryState>
+      <QueryState query={settings}>
+        {(data) => (
+          <Stack gap="lg" maw={640}>
+            <GenerationCard key={`generation-${JSON.stringify(data)}`} settings={data} />
+            <AiCard key={`ai-${JSON.stringify(data)}`} settings={data} />
+          </Stack>
+        )}
+      </QueryState>
     </Stack>
   )
 }
@@ -30,20 +36,18 @@ export function SettingsPage() {
 /** The wire time is `HH:mm:ss`; the picker works with `HH:mm`. */
 const toPickerTime = (value: string) => value.slice(0, 5)
 
-interface UpdateBody {
+interface GenerationBody {
   dailyGenerationTime: string
   horizonDays: number
   slotLengthMinutes: number
   autoGenerationEnabled: boolean
   allowCriticalCuts: boolean
-  aiBaseUrl: string | null
-  aiApiKey?: string
 }
 
-function SettingsForm({ settings }: { settings: Settings }) {
+/** Moderators and admins can change how schedules are generated. */
+function GenerationCard({ settings }: { settings: Settings }) {
   const { t } = useTranslation()
   const client = useQueryClient()
-  const canEdit = isAdmin(useSession((s) => s.role))
   const form = useForm({
     initialValues: {
       dailyGenerationTime: toPickerTime(settings.dailyGenerationTime),
@@ -51,8 +55,6 @@ function SettingsForm({ settings }: { settings: Settings }) {
       slotLengthMinutes: String(settings.slotLengthMinutes),
       autoGenerationEnabled: settings.autoGenerationEnabled,
       allowCriticalCuts: settings.allowCriticalCuts,
-      aiBaseUrl: settings.aiBaseUrl ?? '',
-      aiApiKey: '',
     },
     validate: {
       dailyGenerationTime: (v) => (/^\d{2}:\d{2}$/.test(v) ? null : t('common.required')),
@@ -67,7 +69,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
     )
 
   const save = useMutation({
-    mutationFn: (body: UpdateBody) => api.put<Settings>('/api/Settings', body),
+    mutationFn: (body: GenerationBody) => api.put<Settings>('/api/Settings/generation', body),
     onSuccess: async () => {
       notifySaved()
       await refresh()
@@ -82,23 +84,19 @@ function SettingsForm({ settings }: { settings: Settings }) {
     onError: notifyError,
   })
 
-  const submit = (clearKey: boolean) =>
-    form.onSubmit(async (values) => {
-      try {
-        await save.mutateAsync({
-          dailyGenerationTime: `${values.dailyGenerationTime}:00`,
-          horizonDays: Number(values.horizonDays),
-          slotLengthMinutes: Number(values.slotLengthMinutes),
-          autoGenerationEnabled: values.autoGenerationEnabled,
-          allowCriticalCuts: values.allowCriticalCuts,
-          aiBaseUrl: values.aiBaseUrl.trim() || null,
-          // null keeps the stored key, an empty string removes it
-          aiApiKey: clearKey ? '' : values.aiApiKey || undefined,
-        })
-      } catch (error) {
-        if (!applyFieldErrors(form, error)) notifyError(error)
-      }
-    })
+  const submit = form.onSubmit(async (values) => {
+    try {
+      await save.mutateAsync({
+        dailyGenerationTime: `${values.dailyGenerationTime}:00`,
+        horizonDays: Number(values.horizonDays),
+        slotLengthMinutes: Number(values.slotLengthMinutes),
+        autoGenerationEnabled: values.autoGenerationEnabled,
+        allowCriticalCuts: values.allowCriticalCuts,
+      })
+    } catch (error) {
+      if (!applyFieldErrors(form, error)) notifyError(error)
+    }
+  })
 
   const confirmReset = () =>
     modals.openConfirmModal({
@@ -108,80 +106,41 @@ function SettingsForm({ settings }: { settings: Settings }) {
     })
 
   return (
-    <form onSubmit={(e) => void submit(false)(e)}>
-      <Stack gap="lg" maw={640}>
-        {!canEdit && (
-          <Text size="sm" c="dimmed">
-            {t('settings.readOnly')}
-          </Text>
-        )}
-
-        <Card p="lg">
-          <Stack gap="md">
-            <Text className="ps-heading">{t('settings.generation')}</Text>
-            <TimeInput
-              label={t('settings.dailyTime')}
-              description={t('settings.dailyTimeHint')}
-              readOnly={!canEdit}
-              {...form.getInputProps('dailyGenerationTime')}
-            />
-            <NumberInput
-              label={t('settings.horizon')}
-              description={t('settings.horizonHint')}
-              min={1}
-              max={7}
-              allowDecimal={false}
-              clampBehavior="strict"
-              readOnly={!canEdit}
-              {...form.getInputProps('horizonDays')}
-            />
-            <Select
-              label={t('settings.slotLength')}
-              description={t('settings.slotLengthHint')}
-              data={SLOT_LENGTHS.map((value) => ({ value, label: t('settings.minutes', { count: Number(value) }) }))}
-              allowDeselect={false}
-              readOnly={!canEdit}
-              {...form.getInputProps('slotLengthMinutes')}
-            />
-            <Switch
-              label={t('settings.autoGeneration')}
-              description={t('settings.autoGenerationHint')}
-              disabled={!canEdit}
-              {...form.getInputProps('autoGenerationEnabled', { type: 'checkbox' })}
-            />
-            <Switch
-              label={t('settings.criticalCuts')}
-              description={t('settings.criticalCutsHint')}
-              disabled={!canEdit}
-              {...form.getInputProps('allowCriticalCuts', { type: 'checkbox' })}
-            />
-          </Stack>
-        </Card>
-
-        <Card p="lg">
-          <Stack gap="sm">
-            <Text className="ps-heading">{t('settings.ai')}</Text>
-            <Text size="sm" c="dimmed">
-              {t('settings.aiHint')}
-            </Text>
-            <TextInput
-              label={t('settings.aiBaseUrl')}
-              placeholder="https://api.openai.com/v1"
-              readOnly={!canEdit}
-              {...form.getInputProps('aiBaseUrl')}
-            />
-            <PasswordInput
-              label={t('settings.aiApiKey')}
-              description={settings.aiApiKeyConfigured ? t('settings.keyConfigured') : t('settings.keyNotConfigured')}
-              placeholder={settings.aiApiKeyConfigured ? t('settings.keyKeep') : ''}
-              readOnly={!canEdit}
-              autoComplete="new-password"
-              {...form.getInputProps('aiApiKey')}
-            />
-          </Stack>
-        </Card>
-
-        {canEdit && (
+    <form onSubmit={(e) => void submit(e)}>
+      <Card p="lg">
+        <Stack gap="md">
+          <Text className="ps-heading">{t('settings.generation')}</Text>
+          <TimeInput
+            label={t('settings.dailyTime')}
+            description={t('settings.dailyTimeHint')}
+            {...form.getInputProps('dailyGenerationTime')}
+          />
+          <NumberInput
+            label={t('settings.horizon')}
+            description={t('settings.horizonHint')}
+            min={1}
+            max={7}
+            allowDecimal={false}
+            clampBehavior="strict"
+            {...form.getInputProps('horizonDays')}
+          />
+          <Select
+            label={t('settings.slotLength')}
+            description={t('settings.slotLengthHint')}
+            data={SLOT_LENGTHS.map((value) => ({ value, label: t('settings.minutes', { count: Number(value) }) }))}
+            allowDeselect={false}
+            {...form.getInputProps('slotLengthMinutes')}
+          />
+          <Switch
+            label={t('settings.autoGeneration')}
+            description={t('settings.autoGenerationHint')}
+            {...form.getInputProps('autoGenerationEnabled', { type: 'checkbox' })}
+          />
+          <Switch
+            label={t('settings.criticalCuts')}
+            description={t('settings.criticalCutsHint')}
+            {...form.getInputProps('allowCriticalCuts', { type: 'checkbox' })}
+          />
           <Group>
             <Button type="submit" loading={save.isPending}>
               {t('common.save')}
@@ -189,14 +148,106 @@ function SettingsForm({ settings }: { settings: Settings }) {
             <Button variant="default" onClick={confirmReset} loading={reset.isPending}>
               {t('settings.reset')}
             </Button>
-            {settings.aiApiKeyConfigured && (
-              <Button variant="default" onClick={() => void submit(true)()} disabled={save.isPending}>
-                {t('settings.removeKey')}
-              </Button>
-            )}
           </Group>
-        )}
-      </Stack>
+        </Stack>
+      </Card>
+    </form>
+  )
+}
+
+interface AiBody {
+  aiBaseUrl: string | null
+  aiModel: string | null
+  aiApiKey?: string
+}
+
+/** Only admins can change the connection to the AI service; moderators see it read-only. */
+function AiCard({ settings }: { settings: Settings }) {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const canEdit = isAdmin(useSession((s) => s.role))
+  const form = useForm({
+    initialValues: {
+      aiBaseUrl: settings.aiBaseUrl ?? '',
+      aiModel: settings.aiModel ?? '',
+      aiApiKey: '',
+    },
+  })
+
+  // The chat button only appears when the AI is configured, so its status is refreshed with the settings.
+  const save = useMutation({
+    mutationFn: (body: AiBody) => api.put<Settings>('/api/Settings/ai', body),
+    onSuccess: async () => {
+      notifySaved()
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['settings'] }),
+        client.invalidateQueries({ queryKey: ['chat', 'status'] }),
+      ])
+    },
+  })
+
+  const submit = (clearKey: boolean) =>
+    form.onSubmit(async (values) => {
+      try {
+        await save.mutateAsync({
+          aiBaseUrl: values.aiBaseUrl.trim() || null,
+          aiModel: values.aiModel.trim() || null,
+          // null keeps the stored key, an empty string removes it
+          aiApiKey: clearKey ? '' : values.aiApiKey || undefined,
+        })
+      } catch (error) {
+        if (!applyFieldErrors(form, error)) notifyError(error)
+      }
+    })
+
+  return (
+    <form onSubmit={(e) => void submit(false)(e)}>
+      <Card p="lg">
+        <Stack gap="sm">
+          <Text className="ps-heading">{t('settings.ai')}</Text>
+          <Text size="sm" c="dimmed">
+            {t('settings.aiHint')}
+          </Text>
+          {!canEdit && (
+            <Text size="sm" c="dimmed">
+              {t('settings.readOnly')}
+            </Text>
+          )}
+          <TextInput
+            label={t('settings.aiBaseUrl')}
+            placeholder="https://api.openai.com/v1"
+            readOnly={!canEdit}
+            {...form.getInputProps('aiBaseUrl')}
+          />
+          <TextInput
+            label={t('settings.aiModel')}
+            description={t('settings.aiModelHint')}
+            placeholder="gpt-4o-mini"
+            readOnly={!canEdit}
+            {...form.getInputProps('aiModel')}
+          />
+          <PasswordInput
+            label={t('settings.aiApiKey')}
+            description={settings.aiApiKeyConfigured ? t('settings.keyConfigured') : t('settings.keyNotConfigured')}
+            placeholder={settings.aiApiKeyConfigured ? t('settings.keyKeep') : ''}
+            readOnly={!canEdit}
+            autoComplete="new-password"
+            {...form.getInputProps('aiApiKey')}
+          />
+          {canEdit && (
+            <Group>
+              <Button type="submit" loading={save.isPending}>
+                {t('common.save')}
+              </Button>
+              {settings.aiApiKeyConfigured && (
+                <Button variant="default" onClick={() => void submit(true)()} disabled={save.isPending}>
+                  {t('settings.removeKey')}
+                </Button>
+              )}
+            </Group>
+          )}
+        </Stack>
+      </Card>
     </form>
   )
 }

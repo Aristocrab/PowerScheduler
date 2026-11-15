@@ -137,4 +137,33 @@ public sealed class SchedulerSettingsTests
         settings.ActiveSolverKey.ShouldBe("weighted-greedy");
         settings.AiBaseUrl.ShouldBe("https://api.example.com/v1");
     }
+
+    [Fact]
+    public void AiIsConfiguredOnlyWithUrlKeyAndModel()
+    {
+        var settings = SchedulerSettings.CreateDefault();
+        settings.AiConfigured.ShouldBeFalse();
+
+        settings.ChangeAiConnection("https://api.example.com/v1");
+        settings.ChangeAiApiKey("protected-blob");
+        settings.AiConfigured.ShouldBeFalse();
+
+        settings.ChangeAiModel("gpt-4o-mini");
+        settings.AiConfigured.ShouldBeTrue();
+
+        settings.ChangeAiModel("  ");
+        settings.AiModel.ShouldBeNull();
+        settings.AiConfigured.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ChangeAiModel_TrimsAndRejectsTooLongNames()
+    {
+        var settings = SchedulerSettings.CreateDefault();
+
+        settings.ChangeAiModel("  gpt-4o-mini ");
+
+        settings.AiModel.ShouldBe("gpt-4o-mini");
+        Should.Throw<DomainException>(() => settings.ChangeAiModel(new string('m', SchedulerSettings.ModelMaxLength + 1)));
+    }
 }

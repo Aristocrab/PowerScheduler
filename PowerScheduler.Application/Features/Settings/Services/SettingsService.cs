@@ -22,7 +22,9 @@ public sealed class SettingsService : ISettingsService
     public async Task<SettingsResponse> GetAsync(CancellationToken cancellationToken) =>
         ToResponse(await _db.GetSettingsAsync(cancellationToken));
 
-    public async Task<SettingsResponse> UpdateAsync(UpdateSettingsRequest request, CancellationToken cancellationToken)
+    public async Task<SettingsResponse> UpdateGenerationAsync(
+        UpdateGenerationSettingsRequest request,
+        CancellationToken cancellationToken)
     {
         var settings = await _db.GetSettingsAsync(cancellationToken);
         var before = GenerationSnapshot(settings);
@@ -33,7 +35,18 @@ public sealed class SettingsService : ISettingsService
             request.SlotLengthMinutes,
             request.AutoGenerationEnabled,
             request.AllowCriticalCuts);
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await RebuildIfChangedAsync(before, settings, cancellationToken);
+        return ToResponse(settings);
+    }
+
+    public async Task<SettingsResponse> UpdateAiAsync(UpdateAiSettingsRequest request, CancellationToken cancellationToken)
+    {
+        var settings = await _db.GetSettingsAsync(cancellationToken);
+
         settings.ChangeAiConnection(request.AiBaseUrl);
+        settings.ChangeAiModel(request.AiModel);
 
         if (request.AiApiKey is not null)
         {
@@ -41,7 +54,6 @@ public sealed class SettingsService : ISettingsService
         }
 
         await _db.SaveChangesAsync(cancellationToken);
-        await RebuildIfChangedAsync(before, settings, cancellationToken);
         return ToResponse(settings);
     }
 
@@ -86,6 +98,7 @@ public sealed class SettingsService : ISettingsService
         AutoGenerationEnabled = settings.AutoGenerationEnabled,
         AllowCriticalCuts = settings.AllowCriticalCuts,
         AiBaseUrl = settings.AiBaseUrl,
+        AiModel = settings.AiModel,
         AiApiKeyConfigured = settings.AiApiKeyConfigured
     };
 }

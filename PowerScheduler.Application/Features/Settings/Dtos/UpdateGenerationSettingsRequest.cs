@@ -2,7 +2,10 @@ using NodaTime;
 
 namespace PowerScheduler.Application.Features.Settings.Dtos;
 
-public sealed class UpdateSettingsRequest
+/// <summary>
+/// The settings that control how schedules are generated; moderators and admins may change them.
+/// </summary>
+public sealed class UpdateGenerationSettingsRequest
 {
     public required LocalTime DailyGenerationTime { get; init; }
 
@@ -13,11 +16,4 @@ public sealed class UpdateSettingsRequest
     public required bool AutoGenerationEnabled { get; init; }
 
     public required bool AllowCriticalCuts { get; init; }
-
-    public string? AiBaseUrl { get; init; }
-
-    /// <summary>
-    /// A new API key; null keeps the stored one, an empty string clears it.
-    /// </summary>
-    public string? AiApiKey { get; init; }
 }

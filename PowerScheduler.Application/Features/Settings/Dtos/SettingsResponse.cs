@@ -19,6 +19,8 @@ public sealed class SettingsResponse
 
     public string? AiBaseUrl { get; init; }
 
+    public string? AiModel { get; init; }
+
     /// <summary>
     /// Whether an API key is stored. The key itself is never returned.
     /// </summary>

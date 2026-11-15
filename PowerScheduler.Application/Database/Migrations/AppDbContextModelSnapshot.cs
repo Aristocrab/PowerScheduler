@@ -426,6 +426,10 @@ namespace PowerScheduler.Application.Database.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("AiModel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<bool>("AllowCriticalCuts")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

@@ -6,7 +6,15 @@ public interface ISettingsService
 {
     Task<SettingsResponse> GetAsync(CancellationToken cancellationToken);
 
-    Task<SettingsResponse> UpdateAsync(UpdateSettingsRequest request, CancellationToken cancellationToken);
+    /// <summary>
+    /// Changes the generation settings (time, horizon, slot length, automatic generation, critical cuts).
+    /// </summary>
+    Task<SettingsResponse> UpdateGenerationAsync(UpdateGenerationSettingsRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Changes the connection to the OpenAI-compatible service (URL, model, API key).
+    /// </summary>
+    Task<SettingsResponse> UpdateAiAsync(UpdateAiSettingsRequest request, CancellationToken cancellationToken);
 
     /// <summary>
     /// Puts the horizon, slot length, automatic generation and critical-cut settings back to their defaults.

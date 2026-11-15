@@ -10,6 +10,8 @@ namespace PowerScheduler.WebApi.Controllers;
 [Route("api/[controller]")]
 public sealed class SettingsController : ControllerBase
 {
+    private const string ModeratorRoles = nameof(UserRole.Moderator) + "," + nameof(UserRole.Admin);
+
     private readonly ISettingsService _settingsService;
 
     public SettingsController(ISettingsService settingsService)
@@ -18,26 +20,35 @@ public sealed class SettingsController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = nameof(UserRole.Moderator) + "," + nameof(UserRole.Admin))]
+    [Authorize(Roles = ModeratorRoles)]
     public async Task<ActionResult<SettingsResponse>> GetAsync(CancellationToken cancellationToken)
     {
         return Ok(await _settingsService.GetAsync(cancellationToken));
     }
 
-    [HttpPut]
-    [Authorize(Roles = nameof(UserRole.Admin))]
-    public async Task<ActionResult<SettingsResponse>> UpdateAsync(
-        UpdateSettingsRequest request,
+    [HttpPut("generation")]
+    [Authorize(Roles = ModeratorRoles)]
+    public async Task<ActionResult<SettingsResponse>> UpdateGenerationAsync(
+        UpdateGenerationSettingsRequest request,
         CancellationToken cancellationToken)
     {
-        return Ok(await _settingsService.UpdateAsync(request, cancellationToken));
+        return Ok(await _settingsService.UpdateGenerationAsync(request, cancellationToken));
+    }
+
+    [HttpPut("ai")]
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    public async Task<ActionResult<SettingsResponse>> UpdateAiAsync(
+        UpdateAiSettingsRequest request,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _settingsService.UpdateAiAsync(request, cancellationToken));
     }
 
     /// <summary>
     /// Resets only the generation settings (horizon, slot length, automatic generation, critical cuts).
     /// </summary>
     [HttpPost("reset-generation")]
-    [Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = ModeratorRoles)]
     public async Task<ActionResult<SettingsResponse>> ResetGenerationAsync(CancellationToken cancellationToken)
     {
         return Ok(await _settingsService.ResetGenerationDefaultsAsync(cancellationToken));

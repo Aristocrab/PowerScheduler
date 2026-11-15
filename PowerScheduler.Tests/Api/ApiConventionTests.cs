@@ -118,13 +118,15 @@ public sealed class ApiConventionTests
     }
 
     [Fact]
-    public void Settings_AreReadableByModeratorsAndWritableByAdminsOnly()
+    public void Settings_GenerationIsEditableByModeratorsAndTheAiConnectionByAdminsOnly()
     {
         var read = typeof(SettingsController).GetMethod(nameof(SettingsController.GetAsync))!;
-        var write = typeof(SettingsController).GetMethod(nameof(SettingsController.UpdateAsync))!;
+        var generation = typeof(SettingsController).GetMethod(nameof(SettingsController.UpdateGenerationAsync))!;
+        var ai = typeof(SettingsController).GetMethod(nameof(SettingsController.UpdateAiAsync))!;
 
         read.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(ModeratorRoles);
-        write.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(nameof(UserRole.Admin));
+        generation.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(ModeratorRoles);
+        ai.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(nameof(UserRole.Admin));
     }
 
     [Fact]
@@ -153,11 +155,11 @@ public sealed class ApiConventionTests
     }
 
     [Fact]
-    public void Settings_GenerationReset_IsAdminOnly()
+    public void Settings_GenerationReset_IsForModeratorsAndAdmins()
     {
         var reset = typeof(SettingsController).GetMethod(nameof(SettingsController.ResetGenerationAsync))!;
 
-        reset.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(nameof(UserRole.Admin));
+        reset.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(ModeratorRoles);
         reset.GetCustomAttributes<HttpMethodAttribute>().SelectMany(a => a.HttpMethods).ShouldBe(["POST"]);
     }
 }

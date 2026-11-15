@@ -11,6 +11,7 @@ public sealed class SchedulerSettings : Entity
 {
     public const int SolverKeyMaxLength = 100;
     public const int UrlMaxLength = 500;
+    public const int ModelMaxLength = 100;
     public const string DefaultSolverKey = "round-robin-fairness";
 
     public const int MinHorizonDays = 1;
@@ -56,7 +57,17 @@ public sealed class SchedulerSettings : Entity
     /// </summary>
     public string? AiApiKeyProtected { get; private set; }
 
+    /// <summary>
+    /// The name of the chat model (for example <c>gpt-4o-mini</c>) used with the OpenAI-compatible service.
+    /// </summary>
+    public string? AiModel { get; private set; }
+
     public bool AiApiKeyConfigured => !string.IsNullOrEmpty(AiApiKeyProtected);
+
+    /// <summary>
+    /// Whether the chat can be used: the service URL, the API key and the model are all set.
+    /// </summary>
+    public bool AiConfigured => !string.IsNullOrEmpty(AiBaseUrl) && AiApiKeyConfigured && !string.IsNullOrEmpty(AiModel);
 
     public static SchedulerSettings CreateDefault() => new()
     {
@@ -121,6 +132,17 @@ public sealed class SchedulerSettings : Entity
         }
 
         AiBaseUrl = trimmed;
+    }
+
+    public void ChangeAiModel(string? model)
+    {
+        var trimmed = model?.Trim();
+        if (trimmed is { Length: > ModelMaxLength })
+        {
+            throw new DomainException($"The AI model name must be at most {ModelMaxLength} characters.");
+        }
+
+        AiModel = string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
 
     public void ChangeAiApiKey(string? protectedKey)
