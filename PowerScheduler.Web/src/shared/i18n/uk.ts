@@ -27,7 +27,6 @@ export const uk = {
     saved: 'Збережено',
     deleted: 'Видалено',
     deleteBlocked: 'Не можна видалити: є залежні записи',
-    total: 'Усього: {{count}}',
     selectOption: 'Оберіть…',
     required: 'Обов’язкове поле',
     positive: 'Має бути більше нуля',

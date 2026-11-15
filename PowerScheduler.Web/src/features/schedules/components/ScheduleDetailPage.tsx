@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, Anchor, Button, Card, Group, Modal, Stack, Table, Text, TextInput } from '@mantine/core'
-import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react'
+import { IconEdit, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -99,7 +99,7 @@ function Details({ schedule }: { schedule: ScheduleDetails }) {
         <Card withBorder>
           <Group justify="space-between" mb="xs">
             <Text className="ps-heading">{t('schedules.slots')}</Text>
-            <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setModal('slot')}>
+            <Button size="xs" onClick={() => setModal('slot')}>
               {t('schedules.addSlot')}
             </Button>
           </Group>
@@ -109,7 +109,7 @@ function Details({ schedule }: { schedule: ScheduleDetails }) {
             </Text>
           ) : (
             <Table.ScrollContainer minWidth={500}>
-              <Table verticalSpacing={4}>
+              <Table withRowBorders={false} verticalSpacing="xs">
                 <Table.Thead>
                   <Table.Tr>
                     <Table.Th>{t('schedules.queue')}</Table.Th>
@@ -152,7 +152,7 @@ function Details({ schedule }: { schedule: ScheduleDetails }) {
         <Card withBorder>
           <Group justify="space-between" mb="xs">
             <Text className="ps-heading">{t('schedules.constraints')}</Text>
-            <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setModal('constraint')}>
+            <Button size="xs" onClick={() => setModal('constraint')}>
               {t('schedules.addConstraint')}
             </Button>
           </Group>
@@ -161,7 +161,7 @@ function Details({ schedule }: { schedule: ScheduleDetails }) {
               {t('common.empty')}
             </Text>
           ) : (
-            <Table verticalSpacing={4}>
+            <Table withRowBorders={false} verticalSpacing="xs">
               <Table.Tbody>
                 {schedule.constraints.map((constraint) => {
                   const queue = constraint.queueId ? queueById.get(constraint.queueId) : undefined

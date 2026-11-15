@@ -1,5 +1,5 @@
-import { ActionIcon, Anchor, Badge, Button, Card, Group, Stack, Table, Text } from '@mantine/core'
-import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react'
+import { ActionIcon, Anchor, Button, Card, Group, Stack, Table, Text } from '@mantine/core'
+import { IconEdit, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
@@ -36,7 +36,7 @@ export function RegionDetailPage() {
           <PageHeader
             title={`${data.name} (${data.code})`}
             actions={
-              <Button leftSection={<IconPlus size={16} />} onClick={() => setSectorForm({})}>
+              <Button onClick={() => setSectorForm({})}>
                 {t('regions.addSector')}
               </Button>
             }
@@ -49,12 +49,12 @@ export function RegionDetailPage() {
                   <Group justify="space-between" mb="xs">
                     <Group gap="sm">
                       <Text className="ps-heading">{sector.name}</Text>
-                      <Badge variant="light">
+                      <Text size="sm" c="dimmed" className="ps-mono">
                         {Number(sector.capacityMw).toFixed(1)} {t('common.mw')}
-                      </Badge>
+                      </Text>
                     </Group>
                     <Group gap={4}>
-                      <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setQueueForm({ sectorId: sector.id })}>
+                      <Button size="xs" variant="light" onClick={() => setQueueForm({ sectorId: sector.id })}>
                         {t('regions.addQueue')}
                       </Button>
                       <ActionIcon variant="subtle" aria-label={t('common.edit')} onClick={() => setSectorForm({ sector })}>
@@ -75,7 +75,7 @@ export function RegionDetailPage() {
                       {t('common.empty')}
                     </Text>
                   ) : (
-                    <Table verticalSpacing={4}>
+                    <Table withRowBorders={false} verticalSpacing="xs">
                       <Table.Tbody>
                         {sectorQueues.map((queue) => (
                           <Table.Tr key={queue.id}>

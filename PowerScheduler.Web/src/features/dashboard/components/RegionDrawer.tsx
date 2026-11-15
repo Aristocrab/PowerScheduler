@@ -1,7 +1,8 @@
-import { Badge, Drawer, Group, Progress, Stack, Text } from '@mantine/core'
+import { Drawer, Group, Progress, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import type { RegionMap } from '@/shared/api/types'
 import { formatTime } from '@/shared/time'
+import { StatusText } from '@/shared/ui/StatusText'
 import { outageLoadMw, totalQueues } from '../regionCode'
 
 interface Props {
@@ -49,9 +50,9 @@ export function RegionDrawer({ region, onClose }: Props) {
                             ? t('dashboard.drawer.nextOutage', { time: formatTime(queue.nextOutageStartsAt, i18n.language) })
                             : ''}
                       </Text>
-                      <Badge variant="light" color={queue.isOutageNow ? 'azure' : 'green'}>
+                      <StatusText color={queue.isOutageNow ? 'azure' : 'green'}>
                         {queue.isOutageNow ? t('dashboard.drawer.withoutPower') : t('dashboard.drawer.noOutage')}
-                      </Badge>
+                      </StatusText>
                       <Text size="sm" className="ps-mono" w={72} ta="right">
                         {Number(queue.loadMw).toFixed(1)} {t('common.mw')}
                       </Text>

@@ -29,7 +29,6 @@ export const en: Translation = {
     saved: 'Saved',
     deleted: 'Deleted',
     deleteBlocked: 'Cannot delete: dependent records exist',
-    total: 'Total: {{count}}',
     selectOption: 'Select…',
     required: 'Required',
     positive: 'Must be greater than zero',

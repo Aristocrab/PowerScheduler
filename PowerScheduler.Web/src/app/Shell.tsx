@@ -32,11 +32,10 @@ export function Shell() {
             <Tooltip key={item.path} label={label} position="right" disabled={!collapsed}>
               <NavLink
                 active={active}
-                label={collapsed ? undefined : label}
-                leftSection={<item.icon size={18} />}
+                label={collapsed ? label.slice(0, 2) : label}
                 onClick={() => void navigate(item.path)}
                 aria-label={label}
-                style={{ borderRadius: 'var(--mantine-radius-sm)' }}
+                styles={{ label: { textAlign: collapsed ? 'center' : undefined, fontWeight: 500 } }}
               />
             </Tooltip>
           )

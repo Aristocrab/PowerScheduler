@@ -1,4 +1,4 @@
-import { Alert, Badge, Group, Loader, Stack, Switch, Text } from '@mantine/core'
+import { Alert, Group, Loader, Stack, Switch, Text } from '@mantine/core'
 import { Dropzone } from '@mantine/dropzone'
 import { IconPuzzle, IconUpload } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -9,6 +9,7 @@ import { DataTable } from '@/shared/ui/DataTable'
 import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 import { notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
+import { StatusText } from '@/shared/ui/StatusText'
 
 export function PluginsPage() {
   const { t } = useTranslation()
@@ -80,18 +81,9 @@ export function PluginsPage() {
           {
             header: t('plugins.provides'),
             cell: (p) => (
-              <Group gap={4}>
-                {p.factorKeys.map((k) => (
-                  <Badge key={`f-${k}`} variant="light">
-                    {k}
-                  </Badge>
-                ))}
-                {p.solverKeys.map((k) => (
-                  <Badge key={`s-${k}`} variant="light" color="grape">
-                    {k}
-                  </Badge>
-                ))}
-              </Group>
+              <Text size="xs" c="dimmed" className="ps-mono">
+                {[...p.factorKeys, ...p.solverKeys].join(', ')}
+              </Text>
             ),
           },
           {
@@ -102,9 +94,9 @@ export function PluginsPage() {
                   {p.loadError}
                 </Alert>
               ) : (
-                <Badge color={p.loaded ? 'green' : 'gray'} variant="light">
+                <StatusText color={p.loaded ? 'green' : 'gray'}>
                   {p.loaded ? t('plugins.loaded') : t('plugins.notLoaded')}
-                </Badge>
+                </StatusText>
               ),
           },
           {

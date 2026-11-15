@@ -9,7 +9,7 @@ import {
   useComputedColorScheme,
   useMantineColorScheme,
 } from '@mantine/core'
-import { IconLogout, IconMoon, IconSun, IconUser } from '@tabler/icons-react'
+import { IconMoon, IconSun } from '@tabler/icons-react'
 import { DateTime } from 'luxon'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,7 +19,6 @@ import { outageLoadMw } from '@/features/dashboard/regionCode'
 import { useSession } from '@/shared/auth/session'
 import { type Locale, setLocale } from '@/shared/i18n'
 import { ZONE } from '@/shared/time'
-import { BRAND_ICON } from './nav'
 import { useUiState } from './uiState'
 
 function useNow(): number {
@@ -66,7 +65,6 @@ export function TopBar() {
         <Burger opened={!collapsed} onClick={toggleSidebar} size="sm" visibleFrom="md" aria-label={collapsed ? t('nav.expand') : t('nav.collapse')} />
         <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>
           <Group gap={6} wrap="nowrap">
-            <BRAND_ICON size={20} color="var(--ps-accent)" />
             <span className="ps-wordmark">
               Power<span className="ps-wordmark-dot">•</span>Scheduler
             </span>
@@ -113,13 +111,13 @@ export function TopBar() {
         {username && role ? (
           <Menu position="bottom-end">
             <Menu.Target>
-              <Button variant="default" size="xs" leftSection={<IconUser size={14} />}>
+              <Button variant="default" size="xs">
                 {username}
               </Button>
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Label>{t(`topbar.role.${role}`)}</Menu.Label>
-              <Menu.Item leftSection={<IconLogout size={14} />} onClick={clear}>
+              <Menu.Item onClick={clear}>
                 {t('topbar.logout')}
               </Menu.Item>
             </Menu.Dropdown>

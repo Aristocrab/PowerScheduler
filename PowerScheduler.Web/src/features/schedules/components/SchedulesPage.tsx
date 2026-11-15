@@ -1,4 +1,4 @@
-import { Badge, Button, Group, Modal, Select, Stack, TextInput } from '@mantine/core'
+import { Button, Group, Modal, Select, Stack, TextInput } from '@mantine/core'
 import { DateTimePicker } from '@mantine/dates'
 import { useForm } from '@mantine/form'
 import { DateTime } from 'luxon'
@@ -10,6 +10,7 @@ import { DataTable } from '@/shared/ui/DataTable'
 import { usePageParam } from '@/shared/ui/paging'
 import { applyFieldErrors, notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
+import { StatusText } from '@/shared/ui/StatusText'
 import { RegionSelect } from '@/shared/ui/RegionSelect'
 import { useRegionNames } from '@/shared/ui/regions'
 import { formatDateTime, fromPicker } from '@/shared/time'
@@ -18,9 +19,9 @@ import { useCreateSchedule, useScheduleList } from '../api'
 export function StatusBadge({ status }: { status: ScheduleStatus }) {
   const { t } = useTranslation()
   return (
-    <Badge variant="light" color={status === 'Published' ? 'green' : 'gray'}>
+    <StatusText color={status === 'Published' ? 'green' : 'gray'}>
       {t(`schedules.status.${status}`)}
-    </Badge>
+    </StatusText>
   )
 }
 

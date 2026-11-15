@@ -31,7 +31,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange }: Pro
             </Center>
           ) : (
             <Table.ScrollContainer minWidth={600}>
-              <Table highlightOnHover verticalSpacing="xs">
+              <Table highlightOnHover withRowBorders={false} verticalSpacing="sm">
                 <Table.Thead>
                   <Table.Tr>
                     {columns.map((column) => (
@@ -53,12 +53,11 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange }: Pro
               </Table>
             </Table.ScrollContainer>
           )}
-          <Group justify="space-between" mt="sm">
-            <Text size="sm" c="dimmed">
-              {t('common.total', { count: data.totalCount })}
-            </Text>
-            {data.totalPages > 1 && <Pagination value={page} onChange={onPageChange} total={data.totalPages} size="sm" />}
-          </Group>
+          {data.totalPages > 1 && (
+            <Group justify="flex-end" mt="md">
+              <Pagination value={page} onChange={onPageChange} total={data.totalPages} size="sm" />
+            </Group>
+          )}
         </>
       )}
     </QueryState>

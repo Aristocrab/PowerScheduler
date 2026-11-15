@@ -1,4 +1,4 @@
-import { Badge, Button, Group, Modal, NumberInput, Select, Stack, Text } from '@mantine/core'
+import { Button, Group, Modal, NumberInput, Select, Stack, Text } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -11,10 +11,16 @@ import { DataTable } from '@/shared/ui/DataTable'
 import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 import { applyFieldErrors, notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
+import { StatusText } from '@/shared/ui/StatusText'
 import { formatDateTime, formatDuration, toDurationString } from '@/shared/time'
 
 const ACTIVE: CalculationStatus[] = ['Pending', 'Running']
-const STATUS_COLOR: Record<CalculationStatus, string> = { Pending: 'gray', Running: 'blue', Succeeded: 'green', Failed: 'red' }
+const STATUS_COLOR: Record<CalculationStatus, 'gray' | 'azure' | 'green' | 'red'> = {
+  Pending: 'gray',
+  Running: 'azure',
+  Succeeded: 'green',
+  Failed: 'red',
+}
 
 function useSolvers() {
   return useQuery({
@@ -61,9 +67,9 @@ export function CalculationsPage() {
             header: t('common.status'),
             cell: (c) => (
               <Stack gap={2}>
-                <Badge variant="light" color={STATUS_COLOR[c.status]} w="fit-content">
+                <StatusText color={STATUS_COLOR[c.status]}>
                   {t(`calculations.status.${c.status}`)}
-                </Badge>
+                </StatusText>
                 {c.error && (
                   <Text size="xs" c="red">
                     {c.error}

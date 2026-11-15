@@ -1,4 +1,4 @@
-import { ActionIcon, Badge, Button, Group, Modal, PasswordInput, Stack, TextInput } from '@mantine/core'
+import { ActionIcon, Button, Group, Modal, PasswordInput, Stack, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { IconTrash } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -11,6 +11,7 @@ import { DataTable } from '@/shared/ui/DataTable'
 import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 import { applyFieldErrors, confirmDelete, notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
+import { StatusText } from '@/shared/ui/StatusText'
 import { formatDateTime } from '@/shared/time'
 
 function useUsers(page: number) {
@@ -42,13 +43,13 @@ export function UsersPage() {
         rowKey={(u) => u.id}
         columns={[
           { header: t('users.username'), cell: (u) => u.username },
-          { header: t('users.role'), cell: (u) => <Badge variant="light">{t(`topbar.role.${u.role}`)}</Badge> },
+          { header: t('users.role'), cell: (u) => t(`topbar.role.${u.role}`) },
           {
             header: t('common.status'),
             cell: (u) => (
-              <Badge color={u.isActive ? 'green' : 'gray'} variant="light">
+              <StatusText color={u.isActive ? 'green' : 'gray'}>
                 {u.isActive ? t('common.enabled') : t('common.disabled')}
-              </Badge>
+              </StatusText>
             ),
           },
           { header: t('users.created'), cell: (u) => formatDateTime(u.createdAt, i18n.language) },

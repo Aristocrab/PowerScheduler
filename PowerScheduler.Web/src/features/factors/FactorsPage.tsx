@@ -1,4 +1,4 @@
-import { Badge, Button, Group, Slider, Stack, Switch, Text } from '@mantine/core'
+import { Button, Group, Slider, Stack, Switch, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -31,9 +31,9 @@ export function FactorsPage() {
             cell: (f) => (
               <Stack gap={0}>
                 <Text size="sm">{f.displayName}</Text>
-                <Badge variant="outline" size="xs" w="fit-content">
+                <Text size="xs" c="dimmed" className="ps-mono">
                   {f.key}
-                </Badge>
+                </Text>
               </Stack>
             ),
           },

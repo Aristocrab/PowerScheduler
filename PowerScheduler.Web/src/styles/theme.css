@@ -25,12 +25,10 @@
 
 :root[data-mantine-color-scheme='dark'] .mantine-AppShell-header {
   background: #0d0d0d;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 :root[data-mantine-color-scheme='dark'] .mantine-AppShell-navbar {
   background: #111111;
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 /* Panels: solid level-1 surface, no border. Nested containers step up to level 2. */
@@ -61,10 +59,6 @@
   background: transparent;
 }
 
-:root[data-mantine-color-scheme='dark'] .mantine-Table-tr {
-  border-color: rgba(255, 255, 255, 0.05);
-}
-
 :root[data-mantine-color-scheme='dark'] .mantine-Input-input,
 :root[data-mantine-color-scheme='dark'] .mantine-InputWrapper-root .mantine-Input-input {
   background: var(--ps-surface-2);
@@ -93,6 +87,20 @@ h4,
   font-family: var(--ps-heading);
   font-weight: 400;
   letter-spacing: 0;
+}
+
+/* No divider lines: spacing and surface steps separate the areas. */
+.mantine-AppShell-header,
+.mantine-AppShell-navbar {
+  border: none;
+}
+.mantine-Table-table {
+  --table-border-color: transparent;
+}
+.mantine-Table-th {
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
 }
 
 /* Active sidebar item: soft blue pill with a blue marker. */
