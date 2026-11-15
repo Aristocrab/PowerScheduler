@@ -19,6 +19,8 @@ using PowerScheduler.Application.Features.Overview.Services;
 using PowerScheduler.Application.Features.Plugins;
 using PowerScheduler.Application.Features.Plugins.Interfaces;
 using PowerScheduler.Application.Features.Plugins.Services;
+using PowerScheduler.Application.Features.Chat.Interfaces;
+using PowerScheduler.Application.Features.Chat.Services;
 using PowerScheduler.Application.Features.Settings;
 using PowerScheduler.Application.Features.Settings.Interfaces;
 using PowerScheduler.Application.Features.Settings.Services;
@@ -46,6 +48,8 @@ public sealed class CompositionTests
         services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>();
         services.AddDataProtection();
         services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+        services.AddSingleton<IChatClientFactory, OpenAiChatClientFactory>();
+        services.AddScoped<ChatToolsFactory>();
         services.AddBuiltInFactors();
         services.AddBuiltInSolvers();
         services.AddPlugins(Path.Combine(Path.GetTempPath(), "powerscheduler-no-plugins-" + Guid.NewGuid().ToString("N")));
