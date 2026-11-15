@@ -13,8 +13,9 @@ public interface IRegionsService
     Task<RegionDetailsResponse?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Adds the regions of <see cref="DefaultRegionCatalog"/> that are missing (matched by code) and returns how
-    /// many were added. Regions that already exist are never changed or removed.
+    /// Adds the regions of <see cref="DefaultRegionCatalog"/> that are missing (matched by code) with the default
+    /// capacity, and gives that capacity to existing regions that have none. Regions are never otherwise changed
+    /// or removed. Returns how many regions were added or got a capacity.
     /// </summary>
     Task<int> EnsureDefaultRegionsAsync(CancellationToken cancellationToken);
 }

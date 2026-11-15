@@ -1,16 +1,18 @@
-import { Group, Stack, Text } from '@mantine/core'
+import { Button, Group, Stack, Text } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { Schedule, ScheduleStatus } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/time'
 import { DataTable } from '@/shared/ui/DataTable'
+import { notifyError } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { usePageParam } from '@/shared/ui/paging'
 import { RegionSelect } from '@/shared/ui/RegionSelect'
 import { useRegionNames } from '@/shared/ui/regions'
 import { StatusText } from '@/shared/ui/StatusText'
-import { useScheduleList } from '../api'
+import { useGenerateSchedules, useScheduleList } from '../api'
 
 export function StatusBadge({ status }: { status: ScheduleStatus }) {
   const { t } = useTranslation()
@@ -23,10 +25,28 @@ export function SchedulesPage() {
   const [page, setPage] = usePageParam()
   const [regionId, setRegionId] = useState<string | null>(null)
   const list = useScheduleList(page, regionId)
+  const generate = useGenerateSchedules()
+
+  const runGeneration = () =>
+    generate.mutate(undefined, {
+      onSuccess: ({ queuedRuns }) =>
+        notifications.show({
+          color: queuedRuns > 0 ? 'green' : 'gray',
+          message: queuedRuns > 0 ? t('schedules.generateQueued', { count: queuedRuns }) : t('schedules.generateNothing'),
+        }),
+      onError: notifyError,
+    })
 
   return (
     <Stack gap="md">
-      <PageHeader title={t('nav.schedules')} />
+      <PageHeader
+        title={t('nav.schedules')}
+        actions={
+          <Button loading={generate.isPending} onClick={runGeneration}>
+            {t('schedules.generate')}
+          </Button>
+        }
+      />
       <Text size="sm" c="dimmed">
         {t('schedules.hint')}
       </Text>

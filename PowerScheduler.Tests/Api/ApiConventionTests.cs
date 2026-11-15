@@ -89,12 +89,21 @@ public sealed class ApiConventionTests
     }
 
     [Fact]
-    public void SchedulesCalculationsAndRegions_AreReadOnly()
+    public void CalculationsAndRegions_AreReadOnly()
     {
-        foreach (var controller in new[] { typeof(SchedulesController), typeof(CalculationsController), typeof(RegionsController) })
+        foreach (var controller in new[] { typeof(CalculationsController), typeof(RegionsController) })
         {
             Actions(controller).Where(IsWrite).ShouldBeEmpty(controller.Name);
         }
+    }
+
+    [Fact]
+    public void Schedules_CanOnlyBeGeneratedByModeratorsAndAdmins_NeverEdited()
+    {
+        var writes = Actions(typeof(SchedulesController)).Where(IsWrite).ToList();
+
+        writes.Select(a => a.Name).ShouldBe([nameof(SchedulesController.GenerateAsync)]);
+        writes.Single().GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(ModeratorRoles);
     }
 
     [Fact]

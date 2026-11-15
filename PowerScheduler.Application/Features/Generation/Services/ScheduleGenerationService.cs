@@ -21,7 +21,7 @@ public sealed class ScheduleGenerationService : IScheduleGenerationService
         _options = options;
     }
 
-    public async Task RequestAsync(Guid? regionId, CancellationToken cancellationToken)
+    public async Task<int> RequestAsync(Guid? regionId, CancellationToken cancellationToken)
     {
         var regionIds = await _db.Regions
             .AsNoTracking()
@@ -31,7 +31,7 @@ public sealed class ScheduleGenerationService : IScheduleGenerationService
 
         if (regionIds.Count == 0)
         {
-            return;
+            return 0;
         }
 
         // A pending run reads the latest data when it starts, so a second one would add nothing.
@@ -53,7 +53,7 @@ public sealed class ScheduleGenerationService : IScheduleGenerationService
 
         if (jobs.Count == 0)
         {
-            return;
+            return 0;
         }
 
         _db.ScheduleCalculationJobs.AddRange(jobs);
@@ -63,5 +63,7 @@ public sealed class ScheduleGenerationService : IScheduleGenerationService
         {
             await _queue.EnqueueAsync(job.Id, cancellationToken);
         }
+
+        return jobs.Count;
     }
 }

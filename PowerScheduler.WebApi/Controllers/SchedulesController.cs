@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Features.Schedules.Dtos;
@@ -7,7 +8,8 @@ using PowerScheduler.Domain.Enums;
 namespace PowerScheduler.WebApi.Controllers;
 
 /// <summary>
-/// Generated schedules, read-only: they are built and rebuilt by the generator, never by hand.
+/// Generated schedules: read-only. They are built and rebuilt by the generator, never edited by hand; the only
+/// write is asking the generator to run now.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
@@ -36,5 +38,16 @@ public sealed class SchedulesController : ControllerBase
     {
         var response = await _schedulesService.GetAsync(id, cancellationToken);
         return response is null ? NotFound() : Ok(response);
+    }
+
+    /// <summary>
+    /// Runs the same generation the system starts every day: every region that has a capacity is queued.
+    /// </summary>
+    [HttpPost("generate")]
+    [Authorize(Roles = nameof(UserRole.Moderator) + "," + nameof(UserRole.Admin))]
+    public async Task<ActionResult<GenerateSchedulesResponse>> GenerateAsync(CancellationToken cancellationToken)
+    {
+        var queued = await _schedulesService.GenerateAsync(cancellationToken);
+        return Accepted(new GenerateSchedulesResponse { QueuedRuns = queued });
     }
 }

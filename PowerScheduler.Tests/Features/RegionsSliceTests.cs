@@ -64,6 +64,17 @@ public sealed class RegionsSliceTests
     }
 
     [Fact]
+    public void DefaultCapacity_IsLargeEnoughToNeedNoOutages()
+    {
+        DefaultRegionCatalog.DefaultCapacityMw.ShouldBe(1000m);
+
+        var region = Region.Create("Kyiv Oblast", "UA-32");
+        region.SetCapacity(DefaultRegionCatalog.DefaultCapacityMw);
+
+        region.CapacityMw.ShouldBe(1000m);
+    }
+
+    [Fact]
     public void DefaultRegions_CanBeCreatedAsRegionsWithoutCapacity()
     {
         foreach (var region in DefaultRegionCatalog.All)

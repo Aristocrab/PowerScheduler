@@ -17,4 +17,10 @@ public interface ISchedulesService
         CancellationToken cancellationToken);
 
     Task<ScheduleDetailsResponse?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Asks the generator to (re)build the schedules of every region that has a capacity: the same request the
+    /// system makes every day. Returns how many runs were queued.
+    /// </summary>
+    Task<int> GenerateAsync(CancellationToken cancellationToken);
 }

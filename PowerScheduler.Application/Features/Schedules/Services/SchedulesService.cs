@@ -2,6 +2,7 @@ using Mapster;
 using Microsoft.EntityFrameworkCore;
 using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Database;
+using PowerScheduler.Application.Features.Generation.Services;
 using PowerScheduler.Application.Features.Schedules.Dtos;
 using PowerScheduler.Domain.Enums;
 
@@ -10,10 +11,12 @@ namespace PowerScheduler.Application.Features.Schedules.Services;
 public sealed class SchedulesService : ISchedulesService
 {
     private readonly AppDbContext _db;
+    private readonly IScheduleGenerationService _generation;
 
-    public SchedulesService(AppDbContext db)
+    public SchedulesService(AppDbContext db, IScheduleGenerationService generation)
     {
         _db = db;
+        _generation = generation;
     }
 
     public async Task<PagedResult<ScheduleResponse>> GetListAsync(
@@ -63,4 +66,7 @@ public sealed class SchedulesService : ISchedulesService
 
         return schedule?.Adapt<ScheduleDetailsResponse>();
     }
+
+    public Task<int> GenerateAsync(CancellationToken cancellationToken) =>
+        _generation.RequestAsync(null, cancellationToken);
 }

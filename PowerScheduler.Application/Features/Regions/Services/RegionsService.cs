@@ -53,21 +53,32 @@ public sealed class RegionsService : IRegionsService
 
     public async Task<int> EnsureDefaultRegionsAsync(CancellationToken cancellationToken)
     {
-        var existingCodes = await _db.Regions.Select(r => r.Code).ToListAsync(cancellationToken);
-        var missing = DefaultRegionCatalog.All
-            .Where(d => !existingCodes.Contains(Region.NormalizeCode(d.Code)))
-            .ToList();
+        var existing = await _db.Regions.ToListAsync(cancellationToken);
+        var changes = 0;
 
-        foreach (var region in missing)
+        foreach (var defaults in DefaultRegionCatalog.All)
         {
-            _db.Regions.Add(Region.Create(region.Name, region.Code));
+            var code = Region.NormalizeCode(defaults.Code);
+            var region = existing.FirstOrDefault(r => r.Code == code);
+            if (region is null)
+            {
+                region = Region.Create(defaults.Name, defaults.Code);
+                region.SetCapacity(DefaultRegionCatalog.DefaultCapacityMw);
+                _db.Regions.Add(region);
+                changes++;
+            }
+            else if (region.CapacityMw is null)
+            {
+                region.SetCapacity(DefaultRegionCatalog.DefaultCapacityMw);
+                changes++;
+            }
         }
 
-        if (missing.Count > 0)
+        if (changes > 0)
         {
             await _db.SaveChangesAsync(cancellationToken);
         }
 
-        return missing.Count;
+        return changes;
     }
 }

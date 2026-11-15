@@ -13,7 +13,7 @@ aspire start
 aspire describe     # shows the frontend and Scalar URLs
 ```
 
-In Development the seeded admin is `admin` / `Admin12345!`. The 27 regions exist from the first start (they cannot be added or removed); an admin adds sectors and queues to a region, then a moderator or admin sets each region's power on the Capacity page. Schedules are then generated automatically (there is no way to create them by hand).
+In Development the seeded admin is `admin` / `Admin12345!`. The 27 regions exist from the first start (they cannot be added or removed); an admin adds sectors and queues to a region, then a moderator or admin sets each region's power on the Capacity page. Every region starts at 1000 MW. Schedules are generated automatically (daily and on changes), or on demand with the Generate button on the Schedules page; they cannot be created or edited by hand.
 
 ## Checks
 

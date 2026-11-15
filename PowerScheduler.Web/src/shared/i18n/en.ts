@@ -145,7 +145,7 @@ export const en: Translation = {
     activeMissing: 'The active algorithm is not in the system. Choose an algorithm from the list. Existing schedules stay as they are.',
   },
   capacity: {
-    hint: 'Schedules are built only for regions that have a capacity. The deficit is the queue load minus the capacity.',
+    hint: 'Schedules are built only for regions that have a capacity. Every region starts at 1000 MW. The deficit is the queue load minus the capacity.',
     totalLoad: 'Queue load',
     capacity: 'Capacity',
     notSet: 'not set',
@@ -167,7 +167,10 @@ export const en: Translation = {
     removeKey: 'Remove key',
   },
   schedules: {
-    hint: 'Schedules are created and rebuilt by the system automatically: they cannot be created or changed by hand.',
+    hint: 'Schedules are created and rebuilt by the system automatically: they cannot be created or changed by hand. The button starts the same generation as the daily one.',
+    generate: 'Generate schedules',
+    generateQueued: 'Generation started: {{count}} region(s) queued',
+    generateNothing: 'Nothing to generate: no region has a capacity, or generation is already queued.',
     period: 'Period',
     status: { Draft: 'Draft', Published: 'Published' },
     slots: 'Outages',
@@ -175,7 +178,7 @@ export const en: Translation = {
     queue: 'Queue',
   },
   calculations: {
-    hint: 'The history of automatic schedule generations. Only the system starts them.',
+    hint: 'The history of schedule generations: the system starts them daily and on changes, and so does the Generate schedules button on the Schedules page.',
     solver: 'Algorithm',
     slots: 'Outages',
     created: 'Created',

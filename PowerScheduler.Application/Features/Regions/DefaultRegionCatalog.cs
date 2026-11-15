@@ -6,6 +6,12 @@ namespace PowerScheduler.Application.Features.Regions;
 /// </summary>
 public static class DefaultRegionCatalog
 {
+    /// <summary>
+    /// The capacity a region starts with, in MW. It is large on purpose: until a moderator sets the real power,
+    /// there is no deficit and nothing is switched off.
+    /// </summary>
+    public const decimal DefaultCapacityMw = 1000m;
+
     public static IReadOnlyList<DefaultRegion> All { get; } =
     [
         new DefaultRegion("UA-05", "Вінницька область"),
