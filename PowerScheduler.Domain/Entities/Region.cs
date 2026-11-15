@@ -16,6 +16,11 @@ public sealed class Region : Entity
 
     public string Code { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// Power the region can currently supply, in MW. Schedules are generated only for regions that have it.
+    /// </summary>
+    public decimal? CapacityMw { get; private set; }
+
     public IReadOnlyCollection<GridSector> GridSectors => _gridSectors;
 
     public IReadOnlyCollection<ConsumerQueue> ConsumerQueues => _consumerQueues;
@@ -46,6 +51,16 @@ public sealed class Region : Entity
         }
 
         Code = NormalizeCode(code);
+    }
+
+    public void SetCapacity(decimal? capacityMw)
+    {
+        if (capacityMw is < 0)
+        {
+            throw new DomainException("Region capacity cannot be negative.");
+        }
+
+        CapacityMw = capacityMw;
     }
 
     public static string NormalizeCode(string code) => code.Trim().ToLowerInvariant();

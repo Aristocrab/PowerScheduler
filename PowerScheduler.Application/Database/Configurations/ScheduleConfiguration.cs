@@ -15,19 +15,12 @@ public sealed class ScheduleConfiguration : IEntityTypeConfiguration<Schedule>
         builder.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(s => s.RegionId);
         builder.HasIndex(s => s.Status);
-
-        builder.Ignore(s => s.Violations);
+        builder.HasIndex(s => new { s.RegionId, s.StartsAt }).IsUnique();
 
         builder.HasMany(s => s.Slots)
             .WithOne()
             .HasForeignKey(slot => slot.ScheduleId)
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(s => s.Slots).UsePropertyAccessMode(PropertyAccessMode.Field);
-
-        builder.HasMany(s => s.Constraints)
-            .WithOne()
-            .HasForeignKey(c => c.ScheduleId)
-            .OnDelete(DeleteBehavior.Cascade);
-        builder.Navigation(s => s.Constraints).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

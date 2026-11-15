@@ -18,5 +18,6 @@ public sealed class PluginConfiguration : IEntityTypeConfiguration<Plugin>
         builder.Property(p => p.LoadError).HasMaxLength(Plugin.ErrorMaxLength);
         builder.Property(p => p.FactorKeys).IsRequired();
         builder.Property(p => p.SolverKeys).IsRequired();
+        builder.Property(p => p.IsBuiltIn).HasDefaultValue(false);
     }
 }

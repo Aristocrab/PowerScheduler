@@ -11,134 +11,123 @@ public sealed class ScheduleCalculationJobTests
     private static readonly Instant Now = Instant.FromUtc(2026, 3, 1, 12, 0);
 
     private static ScheduleCalculationJob NewJob() =>
-        ScheduleCalculationJob.Create(Guid.NewGuid(), "weighted-greedy", Duration.FromHours(1), 2, 3);
+        ScheduleCalculationJob.Create(Guid.NewGuid(), Duration.FromHours(1));
 
     [Fact]
-    public void Create_StartsPendingWithParameters()
+    public void Create_StartsPendingForARegionWithoutASolverYet()
     {
-        var scheduleId = Guid.NewGuid();
+        var regionId = Guid.NewGuid();
 
-        var job = ScheduleCalculationJob.Create(scheduleId, "round-robin-fairness", Duration.FromMinutes(30), 4, 2);
+        var job = ScheduleCalculationJob.Create(regionId, Duration.FromMinutes(30));
 
         job.Status.ShouldBe(CalculationStatus.Pending);
-        job.ScheduleId.ShouldBe(scheduleId);
-        job.SolverKey.ShouldBe("round-robin-fairness");
+        job.RegionId.ShouldBe(regionId);
+        job.SolverKey.ShouldBeEmpty();
         job.SlotLength.ShouldBe(Duration.FromMinutes(30));
-        job.OutageSlotsPerQueue.ShouldBe(4);
-        job.MaxConcurrentQueues.ShouldBe(2);
         job.StartedAt.ShouldBeNull();
         job.FinishedAt.ShouldBeNull();
         job.Warnings.ShouldBeEmpty();
     }
 
     [Theory]
-    [InlineData(false, "weighted-greedy", 3600, 1, 1)]
-    [InlineData(true, "", 3600, 1, 1)]
-    [InlineData(true, "   ", 3600, 1, 1)]
-    [InlineData(true, "weighted-greedy", 0, 1, 1)]
-    [InlineData(true, "weighted-greedy", -60, 1, 1)]
-    [InlineData(true, "weighted-greedy", 3600, 0, 1)]
-    [InlineData(true, "weighted-greedy", 3600, 1, 0)]
-    public void Create_RejectsInvalidInput(bool hasSchedule, string key, int slotSeconds, int perQueue, int concurrent)
+    [InlineData(false, 3600)]
+    [InlineData(true, 0)]
+    [InlineData(true, -60)]
+    public void Create_RejectsInvalidInput(bool hasRegion, int slotSeconds)
     {
-        var scheduleId = hasSchedule ? Guid.NewGuid() : Guid.Empty;
+        var regionId = hasRegion ? Guid.NewGuid() : Guid.Empty;
 
-        Should.Throw<DomainException>(() => ScheduleCalculationJob.Create(
-            scheduleId,
-            key,
-            Duration.FromSeconds(slotSeconds),
-            perQueue,
-            concurrent));
+        Should.Throw<DomainException>(() => ScheduleCalculationJob.Create(regionId, Duration.FromSeconds(slotSeconds)));
     }
 
     [Fact]
-    public void Lifecycle_PendingToRunningToSucceeded()
+    public void Start_RecordsTheActiveSolverAndMovesToRunning()
     {
         var job = NewJob();
 
-        job.Start(Now);
+        job.Start("weighted-greedy", Now);
+
         job.Status.ShouldBe(CalculationStatus.Running);
+        job.SolverKey.ShouldBe("weighted-greedy");
         job.StartedAt.ShouldBe(Now);
-
-        job.Complete(5, ["one", "two"], Now + Duration.FromSeconds(3));
-
-        job.Status.ShouldBe(CalculationStatus.Succeeded);
-        job.ResultSlotCount.ShouldBe(5);
-        job.Warnings.ShouldBe(["one", "two"]);
-        job.FinishedAt.ShouldBe(Now + Duration.FromSeconds(3));
-        job.Error.ShouldBeNull();
-    }
-
-    [Fact]
-    public void Start_RequiresPending()
-    {
-        var job = NewJob();
-        job.Start(Now);
-
-        var exception = Should.Throw<DomainException>(() => job.Start(Now));
-
-        exception.Kind.ShouldBe(DomainErrorKind.Conflict);
-    }
-
-    [Fact]
-    public void Complete_RequiresRunning()
-    {
-        var job = NewJob();
-
-        Should.Throw<DomainException>(() => job.Complete(1, [], Now))
-            .Kind.ShouldBe(DomainErrorKind.Conflict);
-    }
-
-    [Fact]
-    public void Complete_RejectsNegativeSlotCount()
-    {
-        var job = NewJob();
-        job.Start(Now);
-
-        Should.Throw<DomainException>(() => job.Complete(-1, [], Now));
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Fail_WorksFromPendingAndRunning(bool started)
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Start_RequiresASolverKey(string key)
     {
-        var job = NewJob();
-        if (started)
-        {
-            job.Start(Now);
-        }
-
-        job.Fail("  boom  ", Now);
-
-        job.Status.ShouldBe(CalculationStatus.Failed);
-        job.Error.ShouldBe("boom");
-        job.FinishedAt.ShouldBe(Now);
+        Should.Throw<DomainException>(() => NewJob().Start(key, Now));
     }
 
     [Fact]
-    public void Fail_TruncatesLongErrorsAndDefaultsEmptyOnes()
+    public void Start_OnlyWorksOnPendingJobs()
     {
+        var job = NewJob();
+        job.Start("weighted-greedy", Now);
+
+        var error = Should.Throw<DomainException>(() => job.Start("weighted-greedy", Now));
+
+        error.Kind.ShouldBe(DomainErrorKind.Conflict);
+    }
+
+    [Fact]
+    public void Complete_StoresResultAndWarnings()
+    {
+        var job = NewJob();
+        job.Start("weighted-greedy", Now);
+
+        job.Complete(7, ["short", "short too"], Now + Duration.FromSeconds(5));
+
+        job.Status.ShouldBe(CalculationStatus.Succeeded);
+        job.ResultSlotCount.ShouldBe(7);
+        job.Warnings.ShouldBe(["short", "short too"]);
+        job.FinishedAt.ShouldBe(Now + Duration.FromSeconds(5));
+    }
+
+    [Fact]
+    public void Complete_RequiresRunningJobAndNonNegativeCount()
+    {
+        var pending = NewJob();
+        Should.Throw<DomainException>(() => pending.Complete(1, [], Now));
+
+        var running = NewJob();
+        running.Start("weighted-greedy", Now);
+        Should.Throw<DomainException>(() => running.Complete(-1, [], Now));
+    }
+
+    [Fact]
+    public void Fail_RecordsTheErrorAndFinishes()
+    {
+        var job = NewJob();
+        job.Start("weighted-greedy", Now);
+
+        job.Fail("  Algorithm is unavailable.  ", Now + Duration.FromSeconds(1));
+
+        job.Status.ShouldBe(CalculationStatus.Failed);
+        job.Error.ShouldBe("Algorithm is unavailable.");
+        job.FinishedAt.ShouldBe(Now + Duration.FromSeconds(1));
+    }
+
+    [Fact]
+    public void Fail_UsesAGenericMessageAndTruncatesLongOnes()
+    {
+        var blank = NewJob();
+        blank.Fail(" ", Now);
+        blank.Error.ShouldBe("Calculation failed.");
+
         var long_ = NewJob();
         long_.Fail(new string('x', ScheduleCalculationJob.ErrorMaxLength + 50), Now);
         long_.Error!.Length.ShouldBe(ScheduleCalculationJob.ErrorMaxLength);
-
-        var empty = NewJob();
-        empty.Fail(" ", Now);
-        empty.Error.ShouldBe("Calculation failed.");
     }
 
     [Fact]
-    public void Fail_IsRejectedOnFinishedJobs()
+    public void Fail_CannotFollowAFinishedRun()
     {
-        var succeeded = NewJob();
-        succeeded.Start(Now);
-        succeeded.Complete(0, [], Now);
+        var job = NewJob();
+        job.Start("weighted-greedy", Now);
+        job.Complete(0, [], Now);
 
-        var failed = NewJob();
-        failed.Fail("x", Now);
-
-        Should.Throw<DomainException>(() => succeeded.Fail("late", Now)).Kind.ShouldBe(DomainErrorKind.Conflict);
-        Should.Throw<DomainException>(() => failed.Fail("again", Now)).Kind.ShouldBe(DomainErrorKind.Conflict);
+        Should.Throw<DomainException>(() => job.Fail("late", Now));
     }
 }

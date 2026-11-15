@@ -21,6 +21,11 @@ public sealed class Plugin : Entity
 
     public bool Enabled { get; private set; }
 
+    /// <summary>
+    /// A plugin that ships with the application: it has no DLL and cannot be removed, only switched off.
+    /// </summary>
+    public bool IsBuiltIn { get; private set; }
+
     public bool Loaded { get; private set; }
 
     public string? LoadError { get; private set; }
@@ -28,6 +33,25 @@ public sealed class Plugin : Entity
     public string[] FactorKeys { get; private set; } = [];
 
     public string[] SolverKeys { get; private set; } = [];
+
+    public const string BuiltInFilePrefix = "built-in:";
+
+    public static Plugin CreateBuiltIn(
+        string key,
+        string name,
+        string version,
+        IEnumerable<string> factorKeys,
+        IEnumerable<string> solverKeys)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            throw new DomainException("Built-in plugin key is required.");
+        }
+
+        var plugin = new Plugin { FileName = BuiltInFilePrefix + key.Trim(), Enabled = true, IsBuiltIn = true };
+        plugin.Refresh(name, version, factorKeys, solverKeys);
+        return plugin;
+    }
 
     public static Plugin Create(
         string fileName,

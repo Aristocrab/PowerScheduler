@@ -16,7 +16,7 @@ public sealed class ScheduleCalculationJobConfiguration : IEntityTypeConfigurati
         builder.Property(j => j.Error).HasMaxLength(ScheduleCalculationJob.ErrorMaxLength);
         builder.Property(j => j.Warnings).IsRequired();
 
-        builder.HasIndex(j => j.ScheduleId);
+        builder.HasIndex(j => j.RegionId);
         builder.HasIndex(j => j.Status);
     }
 }

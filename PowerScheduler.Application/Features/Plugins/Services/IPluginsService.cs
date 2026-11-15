@@ -12,4 +12,9 @@ public interface IPluginsService
     Task<PluginResponse?> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken);
 
     Task<int> SyncLoadedPluginsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Makes sure every built-in factor and algorithm has its built-in plugin row.
+    /// </summary>
+    Task EnsureBuiltInPluginsAsync(CancellationToken cancellationToken);
 }

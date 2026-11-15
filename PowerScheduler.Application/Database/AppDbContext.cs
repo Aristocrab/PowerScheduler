@@ -25,17 +25,16 @@ public sealed class AppDbContext : DbContext
 
     public DbSet<FactorWeight> FactorWeights => Set<FactorWeight>();
 
-    public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
 
     public DbSet<Schedule> Schedules => Set<Schedule>();
 
     public DbSet<ScheduleSlot> ScheduleSlots => Set<ScheduleSlot>();
 
-    public DbSet<ScheduleConstraint> ScheduleConstraints => Set<ScheduleConstraint>();
 
     public DbSet<ScheduleCalculationJob> ScheduleCalculationJobs => Set<ScheduleCalculationJob>();
 
     public DbSet<Plugin> Plugins => Set<Plugin>();
+    public DbSet<SchedulerSettings> SchedulerSettings => Set<SchedulerSettings>();
 
     public DbSet<User> Users => Set<User>();
 

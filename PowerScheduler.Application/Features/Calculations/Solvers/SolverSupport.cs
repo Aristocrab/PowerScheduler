@@ -14,7 +14,6 @@ public static class SolverSupport
     {
         var result = new double[problem.Slots.Count];
         var totalWeight = problem.FactorScores.Sum(f => f.Weight);
-
         if (totalWeight <= 0)
         {
             Array.Fill(result, NeutralTolerance);
@@ -41,25 +40,31 @@ public static class SolverSupport
     }
 
     /// <summary>
-    /// Queues that may be switched off, ordered by priority (least important first), then number.
-    /// Critical consumers are never switched off.
+    /// All queues ordered by priority (least important first), then number.
     /// </summary>
-    public static IReadOnlyList<QueueDescriptor> EligibleQueues(SchedulingProblem problem) =>
+    public static IReadOnlyList<QueueDescriptor> QueuesByPriority(SchedulingProblem problem) =>
         problem.Queues
-            .Where(q => q.PriorityLevel < (int)ConsumerPriority.Critical)
             .OrderBy(q => q.PriorityLevel)
             .ThenBy(q => q.Number)
             .ThenBy(q => q.QueueId)
             .ToList();
 
-    public static IReadOnlyList<string> UnmetDemandWarnings(
-        IReadOnlyList<QueueDescriptor> queues,
-        IReadOnlyDictionary<Guid, int> remaining,
-        int requested)
+    /// <summary>
+    /// Critical consumers are switched off only when nothing else can cover the required load.
+    /// </summary>
+    public static bool IsCritical(QueueDescriptor queue) => queue.PriorityLevel >= (int)ConsumerPriority.Critical;
+
+    public static IReadOnlyList<string> ShortfallWarnings(int shortSlots, decimal requiredMw)
     {
-        return queues
-            .Where(q => remaining[q.QueueId] > 0)
-            .Select(q => $"Queue {q.Number} ({q.QueueId}) received {requested - remaining[q.QueueId]} of {requested} requested outage slot(s).")
-            .ToList();
+        if (shortSlots == 0)
+        {
+            return [];
+        }
+
+        return
+        [
+            $"In {shortSlots} slot(s) the required outage load of {requiredMw:0.##} MW could not be covered: "
+            + "all queues were already switched off."
+        ];
     }
 }

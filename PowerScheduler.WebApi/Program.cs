@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Text.Json.Serialization;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,10 @@ using PowerScheduler.Application.Features.Calculations.Interfaces;
 using PowerScheduler.Application.Features.Factors;
 using PowerScheduler.Application.Features.Factors.Interfaces;
 using PowerScheduler.Application.Features.Factors.Services;
+using PowerScheduler.Application.Features.Generation;
+using PowerScheduler.Application.Features.Settings;
+using PowerScheduler.Application.Features.Settings.Interfaces;
+using PowerScheduler.Application.Features.Settings.Services;
 using PowerScheduler.Application.Features.Plugins;
 using PowerScheduler.Application.Features.Plugins.Services;
 using PowerScheduler.Application.Features.Users.Services;
@@ -39,6 +44,15 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 
 builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection(WeatherOptions.SectionName));
 builder.Services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>();
+builder.Services.Configure<SchedulingOptions>(builder.Configuration.GetSection(SchedulingOptions.SectionName));
+
+var keysFolder = Path.GetFullPath(
+    builder.Configuration["DataProtection:KeysFolder"] ?? "keys",
+    builder.Environment.ContentRootPath);
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(keysFolder));
+builder.Services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+
 builder.Services.AddBuiltInFactors();
 builder.Services.AddBuiltInSolvers();
 
@@ -52,6 +66,7 @@ builder.Services.AddPlugins(pluginsFolder);
 
 builder.Services.AddSingleton<ICalculationQueue, ChannelCalculationQueue>();
 builder.Services.AddHostedService<CalculationWorker>();
+builder.Services.AddHostedService<DailyGenerationWorker>();
 
 builder.Services.AddValidatorsFromAssemblyContaining<ApplicationAssemblyMarker>();
 
@@ -86,8 +101,11 @@ await using (var scope = app.Services.CreateAsyncScope())
     await db.Database.MigrateAsync();
 
     var pluginsService = scope.ServiceProvider.GetRequiredService<IPluginsService>();
+    await pluginsService.EnsureBuiltInPluginsAsync(CancellationToken.None);
     var loadedPlugins = await pluginsService.SyncLoadedPluginsAsync(CancellationToken.None);
     app.Logger.LogInformation("Loaded {Count} plugin(s) from '{Folder}'", loadedPlugins, pluginsFolder);
+
+    await scope.ServiceProvider.GetRequiredService<ISettingsService>().EnsureExistsAsync(CancellationToken.None);
 
     var factorsService = scope.ServiceProvider.GetRequiredService<IFactorsService>();
     var addedFactors = await factorsService.SyncRegisteredFactorsAsync(CancellationToken.None);

@@ -1,0 +1,18 @@
+using NodaTime;
+
+namespace PowerScheduler.Application.Features.Settings.Dtos;
+
+public sealed class SettingsResponse
+{
+    /// <summary>
+    /// When, in Kyiv time, the generator adds the schedules of the next day.
+    /// </summary>
+    public required LocalTime DailyGenerationTime { get; init; }
+
+    public string? AiBaseUrl { get; init; }
+
+    /// <summary>
+    /// Whether an API key is stored. The key itself is never returned.
+    /// </summary>
+    public required bool AiApiKeyConfigured { get; init; }
+}

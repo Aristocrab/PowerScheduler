@@ -14,6 +14,7 @@ public sealed class RegionConfiguration : IEntityTypeConfiguration<Region>
         builder.Property(r => r.Name).HasMaxLength(200).IsRequired();
         builder.Property(r => r.Code).HasMaxLength(50).IsRequired();
         builder.HasIndex(r => r.Code).IsUnique();
+        builder.Property(r => r.CapacityMw).HasPrecision(12, 3);
 
         builder.HasMany(r => r.GridSectors)
             .WithOne()

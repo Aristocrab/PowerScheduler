@@ -67,31 +67,4 @@ public sealed class FactorTests
         factor.Enable();
         factor.Weight.Enabled.ShouldBeTrue();
     }
-
-    [Fact]
-    public void PublicHoliday_Create_ValidatesName()
-    {
-        var date = new LocalDate(2026, 8, 24);
-
-        var holiday = PublicHoliday.Create(date, " Independence Day ", null);
-
-        holiday.Name.ShouldBe("Independence Day");
-        holiday.Date.ShouldBe(date);
-        holiday.RegionId.ShouldBeNull();
-        Should.Throw<DomainException>(() => PublicHoliday.Create(date, " ", null));
-        Should.Throw<DomainException>(() => PublicHoliday.Create(date, "Name", Guid.Empty));
-    }
-
-    [Fact]
-    public void PublicHoliday_Update_ChangesValues()
-    {
-        var holiday = PublicHoliday.Create(new LocalDate(2026, 1, 1), "New Year", null);
-        var regionId = Guid.NewGuid();
-
-        holiday.Update(new LocalDate(2026, 1, 7), "Christmas", regionId);
-
-        holiday.Date.ShouldBe(new LocalDate(2026, 1, 7));
-        holiday.Name.ShouldBe("Christmas");
-        holiday.RegionId.ShouldBe(regionId);
-    }
 }

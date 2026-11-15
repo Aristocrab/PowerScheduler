@@ -14,6 +14,8 @@ public sealed class PluginResponse
 
     public required bool Enabled { get; init; }
 
+    public required bool IsBuiltIn { get; init; }
+
     public required bool Loaded { get; init; }
 
     public string? LoadError { get; init; }

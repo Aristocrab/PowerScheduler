@@ -1,20 +1,14 @@
-using Microsoft.EntityFrameworkCore;
-using NodaTime;
-using PowerScheduler.Application.Database;
 using PowerScheduler.PluginContract;
 
 namespace PowerScheduler.Application.Features.Factors.BuiltIn;
 
+/// <summary>
+/// Outages are best tolerated on public holidays, when much of the load is off anyway. The holidays are the
+/// hardcoded Ukrainian national ones.
+/// </summary>
 public sealed class PublicHolidaysFactor : IScheduleFactor
 {
     public const string FactorKey = "public-holidays";
-
-    private readonly AppDbContext _db;
-
-    public PublicHolidaysFactor(AppDbContext db)
-    {
-        _db = db;
-    }
 
     public string Key => FactorKey;
 
@@ -22,36 +16,16 @@ public sealed class PublicHolidaysFactor : IScheduleFactor
 
     public double DefaultWeight => 0.6;
 
-    public async Task<FactorResult> EvaluateAsync(FactorContext context, CancellationToken cancellationToken)
+    public Task<FactorResult> EvaluateAsync(FactorContext context, CancellationToken cancellationToken)
     {
-        var slotDates = context.Slots
-            .Select(slot => (slot.Index, Date: SlotTime.LocalMidpoint(slot, context.TimeZone).Date))
+        var scores = context.Slots
+            .Select(slot => new SlotScore
+            {
+                SlotIndex = slot.Index,
+                Tolerance = UkrainianHolidays.IsHoliday(SlotTime.LocalMidpoint(slot, context.TimeZone).Date) ? 1.0 : 0.0
+            })
             .ToList();
 
-        var holidayDates = new HashSet<LocalDate>();
-        if (slotDates.Count > 0)
-        {
-            var from = slotDates.Min(s => s.Date);
-            var to = slotDates.Max(s => s.Date);
-            var dates = await _db.PublicHolidays
-                .AsNoTracking()
-                .Where(h => h.Date >= from && h.Date <= to
-                            && (h.RegionId == null || h.RegionId == context.RegionId))
-                .Select(h => h.Date)
-                .ToListAsync(cancellationToken);
-            holidayDates.UnionWith(dates);
-        }
-
-        return new FactorResult
-        {
-            FactorKey = Key,
-            Scores = slotDates
-                .Select(s => new SlotScore
-                {
-                    SlotIndex = s.Index,
-                    Tolerance = holidayDates.Contains(s.Date) ? 1.0 : 0.0
-                })
-                .ToList()
-        };
+        return Task.FromResult(new FactorResult { FactorKey = Key, Scores = scores });
     }
 }

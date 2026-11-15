@@ -10,10 +10,10 @@ namespace PowerScheduler.WebApi.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = nameof(UserRole.Admin))]
 public sealed class PluginsController : ControllerBase
 {
     private const long MaxRequestBytes = 64L * 1024 * 1024;
+    private const string ModeratorRoles = nameof(UserRole.Moderator) + "," + nameof(UserRole.Admin);
 
     private readonly IPluginsService _pluginsService;
     private readonly IPluginUploadService _pluginUploadService;
@@ -25,6 +25,7 @@ public sealed class PluginsController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Roles = ModeratorRoles)]
     public async Task<ActionResult<PagedResult<PluginResponse>>> GetListAsync(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -34,6 +35,7 @@ public sealed class PluginsController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(Roles = ModeratorRoles)]
     public async Task<ActionResult<PluginResponse>> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var response = await _pluginsService.GetAsync(id, cancellationToken);
@@ -45,6 +47,7 @@ public sealed class PluginsController : ControllerBase
     /// after the next restart.
     /// </summary>
     [HttpPost("upload")]
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxRequestBytes)]
@@ -58,6 +61,7 @@ public sealed class PluginsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/enable")]
+    [Authorize(Roles = nameof(UserRole.Admin))]
     public async Task<ActionResult<PluginResponse>> EnableAsync(Guid id, CancellationToken cancellationToken)
     {
         var response = await _pluginsService.SetEnabledAsync(id, true, cancellationToken);
@@ -65,6 +69,7 @@ public sealed class PluginsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/disable")]
+    [Authorize(Roles = nameof(UserRole.Admin))]
     public async Task<ActionResult<PluginResponse>> DisableAsync(Guid id, CancellationToken cancellationToken)
     {
         var response = await _pluginsService.SetEnabledAsync(id, false, cancellationToken);

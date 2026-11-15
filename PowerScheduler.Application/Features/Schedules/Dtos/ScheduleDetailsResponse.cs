@@ -20,8 +20,4 @@ public sealed class ScheduleDetailsResponse
     public Instant? PublishedAt { get; init; }
 
     public required IReadOnlyList<ScheduleSlotResponse> Slots { get; init; }
-
-    public required IReadOnlyList<ScheduleConstraintResponse> Constraints { get; init; }
-
-    public required IReadOnlyList<ConstraintViolationResponse> Violations { get; init; }
 }

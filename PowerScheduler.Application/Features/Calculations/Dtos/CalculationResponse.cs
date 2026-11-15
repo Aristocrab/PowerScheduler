@@ -7,15 +7,11 @@ public sealed class CalculationResponse
 {
     public required Guid Id { get; init; }
 
-    public required Guid ScheduleId { get; init; }
+    public required Guid RegionId { get; init; }
 
     public required string SolverKey { get; init; }
 
     public required Duration SlotLength { get; init; }
-
-    public required int OutageSlotsPerQueue { get; init; }
-
-    public required int MaxConcurrentQueues { get; init; }
 
     public required CalculationStatus Status { get; init; }
 

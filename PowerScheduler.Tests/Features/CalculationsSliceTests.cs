@@ -1,13 +1,9 @@
-using FluentValidation;
 using Mapster;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Calculations;
 using PowerScheduler.Application.Features.Calculations.Dtos;
-using PowerScheduler.Application.Features.Calculations.Solvers;
-using PowerScheduler.Application.Features.Calculations.Validators;
-using PowerScheduler.Application.Features.Plugins.Services;
 using PowerScheduler.Domain.Entities;
 using PowerScheduler.Domain.Enums;
 using PowerScheduler.PluginContract;
@@ -27,135 +23,18 @@ public sealed class CalculationsSliceTests
         return new AppDbContext(options, SystemClock.Instance);
     }
 
-    private sealed class FakeAvailability : IPluginAvailabilityService
-    {
-        private readonly PluginAvailability _availability;
-
-        public FakeAvailability(params string[] disabledSolverKeys)
-        {
-            _availability = new PluginAvailability
-            {
-                DisabledFactorKeys = new HashSet<string>(),
-                DisabledSolverKeys = disabledSolverKeys.ToHashSet()
-            };
-        }
-
-        public Task<PluginAvailability> GetAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(_availability);
-    }
-
-    private static CreateCalculationValidatorHarness Harness(params string[] disabledSolverKeys)
-    {
-        var validator = new CreateCalculationRequestValidator(
-            CreateContext(),
-            [new WeightedGreedySolver(), new RoundRobinFairnessSolver()],
-            new FakeAvailability(disabledSolverKeys));
-        return new CreateCalculationValidatorHarness(validator);
-    }
-
-    private sealed class CreateCalculationValidatorHarness
-    {
-        private readonly CreateCalculationRequestValidator _validator;
-
-        public CreateCalculationValidatorHarness(CreateCalculationRequestValidator validator)
-        {
-            _validator = validator;
-        }
-
-        public async Task<HashSet<string>> InvalidPropertiesAsync(CreateCalculationRequest request)
-        {
-            var result = await _validator.ValidateAsync(request);
-            return result.Errors.Select(e => e.PropertyName).ToHashSet();
-        }
-    }
-
-    private static CreateCalculationRequest Request(
-        string solverKey = "weighted-greedy",
-        Duration? slotLength = null,
-        int perQueue = 1,
-        int concurrent = 1) => new()
-    {
-        // An empty schedule id keeps the validator from querying the database.
-        ScheduleId = Guid.Empty,
-        SolverKey = solverKey,
-        SlotLength = slotLength ?? Duration.FromHours(1),
-        OutageSlotsPerQueue = perQueue,
-        MaxConcurrentQueues = concurrent
-    };
-
-    [Fact]
-    public async Task Validator_AcceptsKnownSolverAndSaneParameters()
-    {
-        var invalid = await Harness().InvalidPropertiesAsync(Request());
-
-        invalid.ShouldBe([nameof(CreateCalculationRequest.ScheduleId)]);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("no-such-solver")]
-    public async Task Validator_RejectsMissingOrUnknownSolver(string key)
-    {
-        var invalid = await Harness().InvalidPropertiesAsync(Request(key));
-
-        invalid.ShouldContain(nameof(CreateCalculationRequest.SolverKey));
-    }
-
-    [Fact]
-    public async Task Validator_RejectsSolverOfDisabledPlugin()
-    {
-        var invalid = await Harness("weighted-greedy").InvalidPropertiesAsync(Request("weighted-greedy"));
-
-        invalid.ShouldContain(nameof(CreateCalculationRequest.SolverKey));
-    }
-
-    [Theory]
-    [InlineData(1, false)]
-    [InlineData(5, true)]
-    [InlineData(60 * 24, true)]
-    [InlineData(60 * 24 + 1, false)]
-    public async Task Validator_BoundsSlotLength(int minutes, bool valid)
-    {
-        var invalid = await Harness().InvalidPropertiesAsync(Request(slotLength: Duration.FromMinutes(minutes)));
-
-        invalid.Contains(nameof(CreateCalculationRequest.SlotLength)).ShouldBe(!valid);
-    }
-
-    [Theory]
-    [InlineData(0, 1, false)]
-    [InlineData(1, 0, false)]
-    [InlineData(1001, 1, false)]
-    [InlineData(1, 1001, false)]
-    [InlineData(1000, 1000, true)]
-    public async Task Validator_BoundsCounts(int perQueue, int concurrent, bool valid)
-    {
-        var invalid = await Harness().InvalidPropertiesAsync(Request(perQueue: perQueue, concurrent: concurrent));
-
-        (invalid.Contains(nameof(CreateCalculationRequest.OutageSlotsPerQueue))
-         || invalid.Contains(nameof(CreateCalculationRequest.MaxConcurrentQueues))).ShouldBe(!valid);
-    }
-
-    [Fact]
-    public void Request_DefaultsAreConservative()
-    {
-        var request = new CreateCalculationRequest { ScheduleId = Guid.NewGuid(), SolverKey = "weighted-greedy" };
-
-        request.SlotLength.ShouldBe(Duration.FromHours(1));
-        request.OutageSlotsPerQueue.ShouldBe(1);
-        request.MaxConcurrentQueues.ShouldBe(1);
-    }
-
     [Fact]
     public void Job_AdaptsToResponse()
     {
-        var job = ScheduleCalculationJob.Create(Guid.NewGuid(), "weighted-greedy", Duration.FromMinutes(30), 3, 2);
-        job.Start(Start);
+        var job = ScheduleCalculationJob.Create(Guid.NewGuid(), Duration.FromMinutes(30));
+        job.Start("weighted-greedy", Start);
         job.Complete(4, ["careful"], Start + Duration.FromSeconds(2));
 
         var response = job.Adapt<CalculationResponse>();
 
         response.Id.ShouldBe(job.Id);
-        response.ScheduleId.ShouldBe(job.ScheduleId);
+        response.RegionId.ShouldBe(job.RegionId);
+        response.SolverKey.ShouldBe("weighted-greedy");
         response.Status.ShouldBe(CalculationStatus.Succeeded);
         response.SlotLength.ShouldBe(Duration.FromMinutes(30));
         response.ResultSlotCount.ShouldBe(4);

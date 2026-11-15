@@ -3,6 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Factors.Dtos;
+using PowerScheduler.Application.Features.Generation.Services;
+using PowerScheduler.Application.Features.Plugins;
+using PowerScheduler.Application.Features.Plugins.Dtos;
 using PowerScheduler.Domain.Entities;
 using PowerScheduler.PluginContract;
 
@@ -12,11 +15,16 @@ public sealed class FactorsService : IFactorsService
 {
     private readonly AppDbContext _db;
     private readonly IEnumerable<IScheduleFactor> _registeredFactors;
+    private readonly IScheduleGenerationService _generation;
 
-    public FactorsService(AppDbContext db, IEnumerable<IScheduleFactor> registeredFactors)
+    public FactorsService(
+        AppDbContext db,
+        IEnumerable<IScheduleFactor> registeredFactors,
+        IScheduleGenerationService generation)
     {
         _db = db;
         _registeredFactors = registeredFactors;
+        _generation = generation;
     }
 
     public async Task<PagedResult<FactorResponse>> GetListAsync(
@@ -34,10 +42,11 @@ public sealed class FactorsService : IFactorsService
             .Skip(PagingRules.Skip(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
+        var plugins = await PluginReferences.ByFactorKeyAsync(_db, cancellationToken);
 
         return new PagedResult<FactorResponse>
         {
-            Items = factors.Select(f => f.Adapt<FactorResponse>()).ToList(),
+            Items = factors.Select(f => ToResponse(f, plugins)).ToList(),
             Page = page,
             PageSize = pageSize,
             TotalCount = total
@@ -50,7 +59,12 @@ public sealed class FactorsService : IFactorsService
             .AsNoTracking()
             .FirstOrDefaultAsync(f => f.Id == id, cancellationToken);
 
-        return factor?.Adapt<FactorResponse>();
+        if (factor is null)
+        {
+            return null;
+        }
+
+        return ToResponse(factor, await PluginReferences.ByFactorKeyAsync(_db, cancellationToken));
     }
 
     public async Task<FactorResponse?> UpdateWeightAsync(
@@ -75,7 +89,17 @@ public sealed class FactorsService : IFactorsService
         }
 
         await _db.SaveChangesAsync(cancellationToken);
-        return factor.Adapt<FactorResponse>();
+
+        // A new weight or switch changes how schedules are built, so rebuild at once.
+        await _generation.RequestAsync(null, cancellationToken);
+        return ToResponse(factor, await PluginReferences.ByFactorKeyAsync(_db, cancellationToken));
+    }
+
+    private static FactorResponse ToResponse(Factor factor, IReadOnlyDictionary<string, PluginRefResponse> plugins)
+    {
+        var response = factor.Adapt<FactorResponse>();
+        response.Plugin = plugins.GetValueOrDefault(factor.Key);
+        return response;
     }
 
     public async Task<int> SyncRegisteredFactorsAsync(CancellationToken cancellationToken)

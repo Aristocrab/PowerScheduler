@@ -17,11 +17,10 @@ public sealed class SolversTests
     private static QueueDescriptor Queue(
         int number,
         ConsumerPriority priority = ConsumerPriority.Normal,
-        decimal loadMw = 1m,
-        Guid? sectorId = null) => new()
+        decimal loadMw = 10m) => new()
     {
         QueueId = Guid.NewGuid(),
-        GridSectorId = sectorId ?? Guid.Empty,
+        GridSectorId = Guid.Empty,
         Number = number,
         PriorityLevel = (int)priority,
         LoadMw = loadMw
@@ -37,19 +36,16 @@ public sealed class SolversTests
     private static SchedulingProblem Problem(
         int slotCount,
         IReadOnlyList<QueueDescriptor> queues,
-        IReadOnlyList<WeightedFactorScores>? factors = null,
-        IReadOnlyList<ConstraintDescriptor>? constraints = null,
-        int perQueue = 1,
-        int maxConcurrent = 1) => new()
+        decimal requiredMw = 0m,
+        IReadOnlyList<WeightedFactorScores>? factors = null) => new()
     {
         RegionId = Guid.NewGuid(),
         Period = new Interval(Start, Start + Duration.FromHours(slotCount)),
         Slots = Slots(slotCount),
         Queues = queues,
-        Constraints = constraints ?? [],
+        Constraints = [],
         FactorScores = factors ?? [],
-        OutageSlotsPerQueue = perQueue,
-        MaxConcurrentQueues = maxConcurrent
+        RequiredOutageLoadMw = requiredMw
     };
 
     public static TheoryData<IScheduleSolver> Solvers() =>
@@ -57,6 +53,11 @@ public sealed class SolversTests
         new WeightedGreedySolver(),
         new RoundRobinFairnessSolver()
     ];
+
+    private static decimal LoadInSlot(SchedulingProblem problem, SchedulingSolution solution, int slotIndex) =>
+        solution.Assignments
+            .Where(a => a.SlotIndex == slotIndex)
+            .Sum(a => problem.Queues.Single(q => q.QueueId == a.QueueId).LoadMw);
 
     [Fact]
     public void Solvers_ExposeKebabCaseKeys()
@@ -70,10 +71,7 @@ public sealed class SolversTests
     [Fact]
     public void CombinedTolerance_IsWeightedAverage()
     {
-        var problem = Problem(
-            2,
-            [],
-            [Factor(1.0, 1.0, 0.0), Factor(3.0, 0.0, 1.0)]);
+        var problem = Problem(2, [], 0m, [Factor(1.0, 1.0, 0.0), Factor(3.0, 0.0, 1.0)]);
 
         var result = SolverSupport.CombinedTolerance(problem);
 
@@ -91,119 +89,113 @@ public sealed class SolversTests
     [Fact]
     public void CombinedTolerance_MissingSlotScoreIsNeutral()
     {
-        var problem = Problem(2, [], [Factor(1.0, 1.0)]);
-
-        var result = SolverSupport.CombinedTolerance(problem);
+        var result = SolverSupport.CombinedTolerance(Problem(2, [], 0m, [Factor(1.0, 1.0)]));
 
         result[0].ShouldBe(1.0);
         result[1].ShouldBe(SolverSupport.NeutralTolerance);
     }
 
     [Fact]
-    public void EligibleQueues_ExcludesCriticalAndOrdersByPriorityThenNumber()
+    public void QueuesByPriority_OrdersLeastImportantFirstThenByNumber()
     {
         var critical = Queue(1, ConsumerPriority.Critical);
         var high = Queue(2, ConsumerPriority.High);
         var lowB = Queue(5, ConsumerPriority.Low);
         var lowA = Queue(3, ConsumerPriority.Low);
 
-        var result = SolverSupport.EligibleQueues(Problem(1, [critical, high, lowB, lowA]));
+        var result = SolverSupport.QueuesByPriority(Problem(1, [critical, high, lowB, lowA]));
 
-        result.Select(q => q.QueueId).ShouldBe([lowA.QueueId, lowB.QueueId, high.QueueId]);
-    }
-
-    [Fact]
-    public async Task WeightedGreedy_PicksBestToleratedSlots()
-    {
-        var first = Queue(1);
-        var second = Queue(2);
-        var problem = Problem(4, [first, second], [Factor(1.0, 0.1, 0.9, 0.8, 0.2)]);
-
-        var solution = await new WeightedGreedySolver().SolveAsync(problem, CancellationToken.None);
-
-        solution.Assignments.Select(a => (a.QueueId, a.SlotIndex))
-            .ShouldBe([(first.QueueId, 1), (second.QueueId, 2)]);
-        solution.Warnings.ShouldBeEmpty();
-    }
-
-    [Fact]
-    public async Task WeightedGreedy_PrefersLowerPriorityConsumersWhenSlotsAreScarce()
-    {
-        var important = Queue(1, ConsumerPriority.High);
-        var expendable = Queue(2, ConsumerPriority.Low);
-        var problem = Problem(1, [important, expendable]);
-
-        var solution = await new WeightedGreedySolver().SolveAsync(problem, CancellationToken.None);
-
-        solution.Assignments.Single().QueueId.ShouldBe(expendable.QueueId);
-        solution.Warnings.Single().ShouldContain("Queue 1");
+        result.Select(q => q.QueueId).ShouldBe([lowA.QueueId, lowB.QueueId, high.QueueId, critical.QueueId]);
     }
 
     [Theory]
     [MemberData(nameof(Solvers))]
-    public async Task Solvers_NeverSwitchOffCriticalQueues(IScheduleSolver solver)
+    public async Task Solvers_PlanNothingWhenNoOutageIsRequired(IScheduleSolver solver)
     {
-        var critical = Queue(1, ConsumerPriority.Critical);
-        var normal = Queue(2);
-        var problem = Problem(4, [critical, normal], perQueue: 2);
+        var problem = Problem(4, [Queue(1), Queue(2)], 0m);
+
+        var solution = await solver.SolveAsync(problem, CancellationToken.None);
+
+        solution.Assignments.ShouldBeEmpty();
+        solution.Warnings.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Solvers))]
+    public async Task Solvers_CoverTheRequiredLoadInEverySlot(IScheduleSolver solver)
+    {
+        var queues = new[] { Queue(1, loadMw: 10m), Queue(2, loadMw: 10m), Queue(3, loadMw: 10m), Queue(4, loadMw: 10m) };
+        var problem = Problem(6, queues, 25m);
+
+        var solution = await solver.SolveAsync(problem, CancellationToken.None);
+
+        for (var slot = 0; slot < 6; slot++)
+        {
+            LoadInSlot(problem, solution, slot).ShouldBeGreaterThanOrEqualTo(25m);
+        }
+
+        solution.Warnings.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Solvers))]
+    public async Task Solvers_NeverSwitchOffACriticalQueueWhileOthersCanCoverTheLoad(IScheduleSolver solver)
+    {
+        var critical = Queue(1, ConsumerPriority.Critical, 50m);
+        var others = new[] { Queue(2, ConsumerPriority.Low, 10m), Queue(3, ConsumerPriority.High, 10m) };
+        var problem = Problem(4, [critical, others[0], others[1]], 15m);
 
         var solution = await solver.SolveAsync(problem, CancellationToken.None);
 
         solution.Assignments.ShouldNotContain(a => a.QueueId == critical.QueueId);
-        solution.Assignments.Count(a => a.QueueId == normal.QueueId).ShouldBe(2);
     }
 
     [Theory]
     [MemberData(nameof(Solvers))]
-    public async Task Solvers_RespectMaxConcurrentQueues(IScheduleSolver solver)
+    public async Task Solvers_SwitchOffCriticalQueuesAsALastResort(IScheduleSolver solver)
     {
-        var queues = Enumerable.Range(1, 5).Select(n => Queue(n)).ToList();
-        var problem = Problem(10, queues, perQueue: 2, maxConcurrent: 2);
+        var critical = Queue(1, ConsumerPriority.Critical, 50m);
+        var small = Queue(2, ConsumerPriority.Low, 10m);
+        var problem = Problem(2, [critical, small], 40m);
 
         var solution = await solver.SolveAsync(problem, CancellationToken.None);
 
-        solution.Assignments.Count.ShouldBe(10);
-        solution.Assignments.GroupBy(a => a.SlotIndex).ShouldAllBe(g => g.Count() <= 2);
-        solution.Assignments.GroupBy(a => a.QueueId).ShouldAllBe(g => g.Count() == 2);
-        solution.Warnings.ShouldBeEmpty();
+        solution.Assignments.Count(a => a.QueueId == critical.QueueId).ShouldBe(2);
+        LoadInSlot(problem, solution, 0).ShouldBeGreaterThanOrEqualTo(40m);
     }
 
     [Theory]
     [MemberData(nameof(Solvers))]
-    public async Task Solvers_ReportUnmetDemand(IScheduleSolver solver)
+    public async Task Solvers_WarnWhenEvenEveryQueueCannotCoverTheLoad(IScheduleSolver solver)
     {
-        var queues = Enumerable.Range(1, 3).Select(n => Queue(n)).ToList();
-        var problem = Problem(2, queues, maxConcurrent: 1);
+        var problem = Problem(3, [Queue(1, loadMw: 5m), Queue(2, loadMw: 5m)], 100m);
 
         var solution = await solver.SolveAsync(problem, CancellationToken.None);
 
-        solution.Assignments.Count.ShouldBe(2);
-        solution.Warnings.Count.ShouldBe(1);
+        solution.Assignments.Count.ShouldBe(6);
+        solution.Warnings.Single().ShouldContain("3 slot(s)");
     }
 
     [Theory]
     [MemberData(nameof(Solvers))]
     public async Task Solvers_HandleEmptyProblems(IScheduleSolver solver)
     {
-        var noQueues = await solver.SolveAsync(Problem(4, []), CancellationToken.None);
-        var noSlots = await solver.SolveAsync(Problem(0, [Queue(1)]), CancellationToken.None);
-
-        noQueues.Assignments.ShouldBeEmpty();
-        noSlots.Assignments.ShouldBeEmpty();
-        noSlots.Warnings.Count.ShouldBe(1);
+        (await solver.SolveAsync(Problem(0, [Queue(1)], 10m), CancellationToken.None)).Assignments.ShouldBeEmpty();
+        (await solver.SolveAsync(Problem(3, [], 10m), CancellationToken.None)).Assignments.ShouldBeEmpty();
     }
 
     [Theory]
     [MemberData(nameof(Solvers))]
     public async Task Solvers_AreDeterministic(IScheduleSolver solver)
     {
-        var queues = Enumerable.Range(1, 4).Select(n => Queue(n)).ToList();
-        var problem = Problem(12, queues, [Factor(1.0, 0.3, 0.9, 0.9, 0.1, 0.5, 0.5, 0.2, 0.8, 0.6, 0.4, 0.7, 0.0)], perQueue: 2);
+        var queues = new[] { Queue(1), Queue(2), Queue(3) };
+        var problem = Problem(8, queues, 12m, [Factor(1.0, 0.1, 0.9, 0.5, 0.5, 0.2, 0.8, 0.3, 0.7)]);
 
-        var a = await solver.SolveAsync(problem, CancellationToken.None);
-        var b = await solver.SolveAsync(problem, CancellationToken.None);
+        var first = await solver.SolveAsync(problem, CancellationToken.None);
+        var second = await solver.SolveAsync(problem, CancellationToken.None);
 
-        a.Assignments.Select(x => (x.QueueId, x.SlotIndex)).ShouldBe(b.Assignments.Select(x => (x.QueueId, x.SlotIndex)));
+        first.Assignments.Select(a => (a.QueueId, a.SlotIndex))
+            .ShouldBe(second.Assignments.Select(a => (a.QueueId, a.SlotIndex)));
     }
 
     [Theory]
@@ -212,139 +204,44 @@ public sealed class SolversTests
     {
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
-        var problem = Problem(4, [Queue(1)]);
 
-        await Should.ThrowAsync<OperationCanceledException>(() => solver.SolveAsync(problem, cts.Token));
-    }
-
-    [Theory]
-    [MemberData(nameof(Solvers))]
-    public async Task Solvers_RespectMaxOutageDurationByMergingAdjacentSlots(IScheduleSolver solver)
-    {
-        var queue = Queue(1);
-        var constraint = new ConstraintDescriptor
-        {
-            Kind = ConstraintKind.MaxOutageDuration,
-            Duration = Duration.FromHours(2)
-        };
-        var problem = Problem(8, [queue], constraints: [constraint], perQueue: 4);
-
-        var solution = await solver.SolveAsync(problem, CancellationToken.None);
-        var outages = OutageMerger.Merge(solution.Assignments, problem.Slots);
-
-        outages.ShouldAllBe(o => o.EndsAt - o.StartsAt <= Duration.FromHours(2));
+        await Should.ThrowAsync<OperationCanceledException>(
+            async () => await solver.SolveAsync(Problem(5, [Queue(1)], 5m), cts.Token));
     }
 
     [Fact]
-    public async Task WeightedGreedy_RespectsMinimumGapBetweenOutages()
+    public async Task RoundRobin_SharesOutagesEvenlyBetweenQueues()
     {
-        var queue = Queue(1);
-        var constraint = new ConstraintDescriptor
-        {
-            Kind = ConstraintKind.MinGapBetweenOutages,
-            Duration = Duration.FromHours(2)
-        };
-        var problem = Problem(8, [queue], constraints: [constraint], perQueue: 3);
-
-        var solution = await new WeightedGreedySolver().SolveAsync(problem, CancellationToken.None);
-        var outages = OutageMerger.Merge(solution.Assignments, problem.Slots);
-
-        for (var i = 1; i < outages.Count; i++)
-        {
-            (outages[i].StartsAt - outages[i - 1].EndsAt).ShouldBeGreaterThanOrEqualTo(Duration.FromHours(2));
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Solvers))]
-    public async Task Solvers_RespectMaxConcurrentLoad(IScheduleSolver solver)
-    {
-        var a = Queue(1, loadMw: 5m);
-        var b = Queue(2, loadMw: 5m);
-        var constraint = new ConstraintDescriptor { Kind = ConstraintKind.MaxConcurrentLoad, LoadMw = 6m };
-        var problem = Problem(4, [a, b], constraints: [constraint], maxConcurrent: 2);
-
-        var solution = await solver.SolveAsync(problem, CancellationToken.None);
-
-        solution.Assignments.GroupBy(x => x.SlotIndex).ShouldAllBe(g => g.Count() == 1);
-    }
-
-    [Fact]
-    public async Task MaxConcurrentLoad_IsScopedToGridSector()
-    {
-        var sectorA = Guid.NewGuid();
-        var sectorB = Guid.NewGuid();
-        var a = Queue(1, loadMw: 5m, sectorId: sectorA);
-        var b = Queue(2, loadMw: 5m, sectorId: sectorA);
-        var c = Queue(3, loadMw: 5m, sectorId: sectorB);
-        var constraint = new ConstraintDescriptor
-        {
-            Kind = ConstraintKind.MaxConcurrentLoad,
-            GridSectorId = sectorA,
-            LoadMw = 6m
-        };
-        var problem = Problem(1, [a, b, c], constraints: [constraint], maxConcurrent: 3);
-
-        var solution = await new WeightedGreedySolver().SolveAsync(problem, CancellationToken.None);
-
-        solution.Assignments.Select(x => x.QueueId).ShouldBe([a.QueueId, c.QueueId], ignoreOrder: true);
-    }
-
-    [Fact]
-    public async Task RoundRobin_SharesOutagesEvenlyAcrossBestSlots()
-    {
-        var queues = Enumerable.Range(1, 3).Select(n => Queue(n)).ToList();
-        var problem = Problem(6, queues, [Factor(1.0, 0.1, 0.9, 0.9, 0.9, 0.1, 0.1)], perQueue: 1);
+        var queues = new[] { Queue(1), Queue(2), Queue(3) };
+        var problem = Problem(12, queues, 10m);
 
         var solution = await new RoundRobinFairnessSolver().SolveAsync(problem, CancellationToken.None);
 
-        solution.Assignments.Select(a => a.SlotIndex).Order().ShouldBe([1, 2, 3]);
-        solution.Assignments.Select(a => a.QueueId).ShouldBe(queues.Select(q => q.QueueId), ignoreOrder: true);
+        var counts = queues.Select(q => solution.Assignments.Count(a => a.QueueId == q.QueueId)).ToList();
+        counts.ShouldAllBe(count => count == 4);
     }
 
     [Fact]
-    public async Task RoundRobin_WithNoSlotLimit_DoesNotOverflowOnHugeConcurrency()
+    public async Task WeightedGreedy_ProtectsImportantQueuesWhereOutagesArePoorlyTolerated()
     {
-        var queues = Enumerable.Range(1, 3).Select(n => Queue(n)).ToList();
-        var problem = Problem(4, queues, maxConcurrent: int.MaxValue);
+        var low = Queue(1, ConsumerPriority.Low);
+        var high = Queue(2, ConsumerPriority.High);
+        var problem = Problem(1, [high, low], 10m, [Factor(1.0, 0.0)]);
 
-        var solution = await new RoundRobinFairnessSolver().SolveAsync(problem, CancellationToken.None);
+        var solution = await new WeightedGreedySolver().SolveAsync(problem, CancellationToken.None);
 
-        solution.Assignments.Count.ShouldBe(3);
-        solution.Assignments.Select(a => a.SlotIndex).Distinct().Count().ShouldBe(1);
+        solution.Assignments.Single().QueueId.ShouldBe(low.QueueId);
     }
 
     [Fact]
-    public void ConstraintGuard_RejectsDuplicateAssignment()
+    public async Task WeightedGreedy_SpreadsOutagesFairlyWhereTheyAreWellTolerated()
     {
-        var queue = Queue(1);
-        var guard = new ConstraintGuard(Problem(3, [queue]));
+        var queues = new[] { Queue(1, ConsumerPriority.Low), Queue(2, ConsumerPriority.Normal), Queue(3, ConsumerPriority.High) };
+        var problem = Problem(6, queues, 10m, [Factor(1.0, 1, 1, 1, 1, 1, 1)]);
 
-        guard.CanAssign(queue, 0).ShouldBeTrue();
-        guard.Assign(queue, 0);
+        var solution = await new WeightedGreedySolver().SolveAsync(problem, CancellationToken.None);
 
-        guard.IsAssigned(queue.QueueId, 0).ShouldBeTrue();
-        guard.CountAt(0).ShouldBe(1);
-        guard.CanAssign(queue, 0).ShouldBeFalse();
-    }
-
-    [Fact]
-    public void ConstraintGuard_ScopesDurationConstraintToQueue()
-    {
-        var limited = Queue(1);
-        var free = Queue(2);
-        var constraint = new ConstraintDescriptor
-        {
-            Kind = ConstraintKind.MaxOutageDuration,
-            QueueId = limited.QueueId,
-            Duration = Duration.FromHours(1)
-        };
-        var guard = new ConstraintGuard(Problem(4, [limited, free], constraints: [constraint]));
-
-        guard.Assign(limited, 0);
-        guard.Assign(free, 0);
-
-        guard.CanAssign(limited, 1).ShouldBeFalse();
-        guard.CanAssign(free, 1).ShouldBeTrue();
+        var counts = queues.Select(q => solution.Assignments.Count(a => a.QueueId == q.QueueId)).ToList();
+        counts.ShouldAllBe(count => count == 2);
     }
 }

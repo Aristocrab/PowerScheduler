@@ -53,9 +53,15 @@ public sealed class ApiConventionTests
     }
 
     [Fact]
-    public void ReadEndpoints_AreAnonymous_ExceptAdminOnlyControllers()
+    public void ReadEndpoints_AreAnonymous_ExceptProtectedControllers()
     {
-        var adminOnly = new[] { typeof(PluginsController), typeof(UsersController) };
+        var adminOnly = new[]
+        {
+            typeof(PluginsController),
+            typeof(UsersController),
+            typeof(CapacityController),
+            typeof(SettingsController)
+        };
 
         var protectedReads = Controllers
             .Where(c => !adminOnly.Contains(c))
@@ -68,24 +74,48 @@ public sealed class ApiConventionTests
         protectedReads.ShouldBeEmpty();
     }
 
-    [Fact]
-    public void PluginsController_IsAdminOnly()
-    {
-        var authorize = typeof(PluginsController).GetCustomAttribute<AuthorizeAttribute>();
+    private const string ModeratorRoles = nameof(UserRole.Moderator) + "," + nameof(UserRole.Admin);
 
-        authorize.ShouldNotBeNull();
-        authorize.Roles.ShouldBe(nameof(UserRole.Admin));
+    [Fact]
+    public void PluginsController_ReadsAllowModeratorsButManagementIsAdminOnly()
+    {
+        typeof(PluginsController).GetCustomAttribute<AuthorizeAttribute>().ShouldBeNull();
+
+        foreach (var action in Actions(typeof(PluginsController)))
+        {
+            var roles = action.GetCustomAttribute<AuthorizeAttribute>()?.Roles;
+            roles.ShouldBe(IsWrite(action) ? nameof(UserRole.Admin) : ModeratorRoles, action.Name);
+        }
     }
 
     [Fact]
-    public void CalculationsController_CreateAllowsModeratorsAndAdmins()
+    public void SchedulesAndCalculations_AreReadOnly()
     {
-        var create = typeof(CalculationsController).GetMethod(nameof(CalculationsController.CreateAsync))!;
+        foreach (var controller in new[] { typeof(SchedulesController), typeof(CalculationsController) })
+        {
+            Actions(controller).Where(IsWrite).ShouldBeEmpty(controller.Name);
+        }
+    }
 
-        var authorize = create.GetCustomAttribute<AuthorizeAttribute>();
+    [Fact]
+    public void ModeratorEndpoints_AllowModeratorsAndAdmins()
+    {
+        var selectAlgorithm = typeof(AlgorithmsController).GetMethod(nameof(AlgorithmsController.SelectActiveAsync))!;
+        var capacity = typeof(CapacityController).GetCustomAttribute<AuthorizeAttribute>();
 
-        authorize.ShouldNotBeNull();
-        authorize.Roles.ShouldBe(nameof(UserRole.Moderator) + "," + nameof(UserRole.Admin));
+        selectAlgorithm.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(ModeratorRoles);
+        capacity.ShouldNotBeNull();
+        capacity.Roles.ShouldBe(ModeratorRoles);
+    }
+
+    [Fact]
+    public void Settings_AreReadableByModeratorsAndWritableByAdminsOnly()
+    {
+        var read = typeof(SettingsController).GetMethod(nameof(SettingsController.GetAsync))!;
+        var write = typeof(SettingsController).GetMethod(nameof(SettingsController.UpdateAsync))!;
+
+        read.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(ModeratorRoles);
+        write.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(nameof(UserRole.Admin));
     }
 
     [Fact]

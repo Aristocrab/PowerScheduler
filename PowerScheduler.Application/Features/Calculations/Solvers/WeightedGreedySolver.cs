@@ -3,12 +3,17 @@ using PowerScheduler.PluginContract;
 namespace PowerScheduler.Application.Features.Calculations.Solvers;
 
 /// <summary>
-/// Places outages into the slots where they are best tolerated, giving queues with the most unmet demand
-/// (and the least important consumers) precedence.
+/// Covers the required outage load in every slot, choosing for each slot the queues that cost the least:
+/// where the combined factors say an outage is poorly tolerated, priority protection dominates (the least
+/// important consumers are cut first); where it is well tolerated, fairness dominates (the queues that were
+/// cut least so far go first). Critical consumers are cut only as a last resort.
 /// </summary>
 public sealed class WeightedGreedySolver : IScheduleSolver
 {
     public const string SolverKey = "weighted-greedy";
+
+    private const double CriticalPenalty = 100;
+    private const double MaxPriorityLevel = 3;
 
     public string Key => SolverKey;
 
@@ -16,53 +21,57 @@ public sealed class WeightedGreedySolver : IScheduleSolver
 
     public Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken)
     {
-        var queues = SolverSupport.EligibleQueues(problem);
+        var ordered = SolverSupport.QueuesByPriority(problem);
         var tolerance = SolverSupport.CombinedTolerance(problem);
-        var guard = new ConstraintGuard(problem);
-        var remaining = queues.ToDictionary(q => q.QueueId, _ => problem.OutageSlotsPerQueue);
+        var required = problem.RequiredOutageLoadMw;
+        var cuts = ordered.ToDictionary(q => q.QueueId, _ => 0);
         var assignments = new List<OutageAssignment>();
+        var shortSlots = 0;
 
-        var rankedPositions = Enumerable.Range(0, problem.Slots.Count)
-            .OrderByDescending(position => tolerance[position])
-            .ThenBy(position => position);
-
-        foreach (var position in rankedPositions)
+        if (required > 0)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (remaining.Values.All(value => value == 0))
+            for (var position = 0; position < problem.Slots.Count; position++)
             {
-                break;
-            }
+                cancellationToken.ThrowIfCancellationRequested();
+                var covered = 0m;
+                var slot = problem.Slots[position];
+                var elapsed = position + 1;
 
-            var placed = 0;
-            foreach (var queue in queues.OrderByDescending(q => remaining[q.QueueId]))
-            {
-                if (placed >= problem.MaxConcurrentQueues)
+                var ranked = ordered
+                    .Select((queue, order) => (Queue: queue, Order: order, Cost: Cost(queue, tolerance[position], cuts[queue.QueueId], elapsed)))
+                    .OrderBy(entry => entry.Cost)
+                    .ThenBy(entry => entry.Order);
+
+                foreach (var entry in ranked)
                 {
-                    break;
+                    if (covered >= required)
+                    {
+                        break;
+                    }
+
+                    covered += entry.Queue.LoadMw;
+                    cuts[entry.Queue.QueueId]++;
+                    assignments.Add(new OutageAssignment { QueueId = entry.Queue.QueueId, SlotIndex = slot.Index });
                 }
 
-                if (remaining[queue.QueueId] == 0 || !guard.CanAssign(queue, position))
+                if (covered < required)
                 {
-                    continue;
+                    shortSlots++;
                 }
-
-                guard.Assign(queue, position);
-                remaining[queue.QueueId]--;
-                placed++;
-                assignments.Add(new OutageAssignment
-                {
-                    QueueId = queue.QueueId,
-                    SlotIndex = problem.Slots[position].Index
-                });
             }
         }
 
         return Task.FromResult(new SchedulingSolution
         {
             Assignments = assignments,
-            Warnings = SolverSupport.UnmetDemandWarnings(queues, remaining, problem.OutageSlotsPerQueue)
+            Warnings = SolverSupport.ShortfallWarnings(shortSlots, required)
         });
+    }
+
+    private static double Cost(QueueDescriptor queue, double tolerance, int cuts, int elapsedSlots)
+    {
+        var protection = queue.PriorityLevel / MaxPriorityLevel * (1 - tolerance) * 2;
+        var fairness = (double)cuts / elapsedSlots;
+        return protection + fairness + (SolverSupport.IsCritical(queue) ? CriticalPenalty : 0);
     }
 }

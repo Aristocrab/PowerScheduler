@@ -1,20 +1,28 @@
 using FluentValidation;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
 using PowerScheduler.Application;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Calculations;
-using PowerScheduler.Application.Features.Calculations.Dtos;
+using PowerScheduler.Application.Features.Algorithms.Services;
+using PowerScheduler.Application.Features.Capacity.Dtos;
+using PowerScheduler.Application.Features.Capacity.Services;
 using PowerScheduler.Application.Features.Calculations.Interfaces;
 using PowerScheduler.Application.Features.Calculations.Services;
 using PowerScheduler.Application.Features.Factors;
 using PowerScheduler.Application.Features.Factors.Interfaces;
 using PowerScheduler.Application.Features.Factors.Services;
+using PowerScheduler.Application.Features.Generation;
+using PowerScheduler.Application.Features.Generation.Services;
 using PowerScheduler.Application.Features.Overview.Services;
 using PowerScheduler.Application.Features.Plugins;
 using PowerScheduler.Application.Features.Plugins.Interfaces;
 using PowerScheduler.Application.Features.Plugins.Services;
+using PowerScheduler.Application.Features.Settings;
+using PowerScheduler.Application.Features.Settings.Interfaces;
+using PowerScheduler.Application.Features.Settings.Services;
 using PowerScheduler.PluginContract;
 using Shouldly;
 
@@ -37,6 +45,9 @@ public sealed class CompositionTests
 
         services.Configure<WeatherOptions>(_ => { });
         services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>();
+        services.Configure<SchedulingOptions>(_ => { });
+        services.AddDataProtection();
+        services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
         services.AddBuiltInFactors();
         services.AddBuiltInSolvers();
         services.AddPlugins(Path.Combine(Path.GetTempPath(), "powerscheduler-no-plugins-" + Guid.NewGuid().ToString("N")));
@@ -66,7 +77,11 @@ public sealed class CompositionTests
         resolver.GetRequiredService<IOverviewService>().ShouldBeOfType<OverviewService>();
         resolver.GetRequiredService<IFactorsService>().ShouldBeOfType<FactorsService>();
         resolver.GetRequiredService<IPluginRegistry>().Plugins.ShouldBeEmpty();
-        resolver.GetRequiredService<IValidator<CreateCalculationRequest>>().ShouldNotBeNull();
+        resolver.GetRequiredService<IScheduleGenerationService>().ShouldBeOfType<ScheduleGenerationService>();
+        resolver.GetRequiredService<IAlgorithmsService>().ShouldNotBeNull();
+        resolver.GetRequiredService<ICapacityService>().ShouldBeOfType<CapacityService>();
+        resolver.GetRequiredService<ISettingsService>().ShouldBeOfType<SettingsService>();
+        resolver.GetRequiredService<IValidator<UpdateRegionCapacityRequest>>().ShouldNotBeNull();
     }
 
     [Fact]

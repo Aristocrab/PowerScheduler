@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using NodaTime;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Schedules.Dtos;
-using PowerScheduler.Application.Features.Schedules.Validators;
 using PowerScheduler.Domain.Entities;
 using PowerScheduler.Domain.Enums;
 using Shouldly;
@@ -23,117 +22,46 @@ public sealed class SchedulesSliceTests
     }
 
     [Fact]
-    public void Schedule_AdaptsToDetailsResponseWithSlotsConstraintsAndViolations()
+    public void Schedule_AdaptsToDetailsResponseWithSlots()
     {
-        var schedule = Schedule.Create(Guid.NewGuid(), "Plan", Day, Day + Duration.FromDays(1));
+        var schedule = Schedule.CreatePublished(Guid.NewGuid(), "Plan", Day, Day + Duration.FromDays(1), Day);
         var sectorId = Guid.NewGuid();
-        schedule.AddSlot(Guid.NewGuid(), sectorId, Day + Duration.FromHours(1), Day + Duration.FromHours(5), 2m);
-        schedule.AddConstraint(ScheduleConstraintKind.MaxOutageDuration, null, null, Duration.FromHours(2), null);
+        schedule.RebuildFrom(
+            Day,
+            [new PlannedOutage(Guid.NewGuid(), sectorId, Day + Duration.FromHours(1), Day + Duration.FromHours(5), 2m)]);
 
         var response = schedule.Adapt<ScheduleDetailsResponse>();
 
         response.Name.ShouldBe("Plan");
-        response.Status.ShouldBe(ScheduleStatus.Draft);
+        response.Status.ShouldBe(ScheduleStatus.Published);
+        response.PublishedAt.ShouldBe(Day);
         response.Slots.Single().GridSectorId.ShouldBe(sectorId);
-        response.Constraints.Single().DurationLimit.ShouldBe(Duration.FromHours(2));
-        response.Violations.Single().Kind.ShouldBe(ScheduleConstraintKind.MaxOutageDuration);
     }
 
     [Fact]
-    public void Model_MapsScheduleTablesAndIgnoresComputedMembers()
+    public void Model_MapsScheduleTablesAndOnePerRegionAndDay()
     {
         using var context = CreateContext();
 
-        context.Model.FindEntityType(typeof(Schedule))!.GetTableName().ShouldBe("schedules");
+        var schedule = context.Model.FindEntityType(typeof(Schedule))!;
+        schedule.GetTableName().ShouldBe("schedules");
         context.Model.FindEntityType(typeof(ScheduleSlot))!.GetTableName().ShouldBe("schedule_slots");
-        context.Model.FindEntityType(typeof(ScheduleConstraint))!.GetTableName().ShouldBe("schedule_constraints");
-        context.Model.FindEntityType(typeof(Schedule))!.FindProperty(nameof(Schedule.Violations)).ShouldBeNull();
         context.Model.FindEntityType(typeof(ScheduleSlot))!.FindProperty(nameof(ScheduleSlot.Length)).ShouldBeNull();
-    }
 
-    [Theory]
-    [InlineData(0, 24, true)]
-    [InlineData(0, 0, false)]
-    [InlineData(5, 1, false)]
-    public void UpdateAndSlotValidators_CheckPeriod(int startHour, int endHour, bool valid)
-    {
-        var slot = new AddScheduleSlotRequest
-        {
-            QueueId = Guid.NewGuid(),
-            StartsAt = Day + Duration.FromHours(startHour),
-            EndsAt = Day + Duration.FromHours(endHour)
-        };
-
-        new AddScheduleSlotRequestValidator().Validate(slot).IsValid.ShouldBe(valid);
+        var regionId = schedule.FindProperty(nameof(Schedule.RegionId))!;
+        var startsAt = schedule.FindProperty(nameof(Schedule.StartsAt))!;
+        schedule.GetIndexes().ShouldContain(i =>
+            i.IsUnique && i.Properties.SequenceEqual(new[] { regionId, startsAt }));
     }
 
     [Fact]
-    public void AddSlotValidator_RequiresQueue()
+    public void Model_NoLongerHasManualScheduleParts()
     {
-        var slot = new AddScheduleSlotRequest
-        {
-            QueueId = Guid.Empty,
-            StartsAt = Day,
-            EndsAt = Day + Duration.FromHours(1)
-        };
+        using var context = CreateContext();
 
-        new AddScheduleSlotRequestValidator().Validate(slot).IsValid.ShouldBeFalse();
-    }
-
-    [Theory]
-    [InlineData(ScheduleConstraintKind.MaxOutageDuration, 2, null, true)]
-    [InlineData(ScheduleConstraintKind.MaxOutageDuration, null, null, false)]
-    [InlineData(ScheduleConstraintKind.MaxOutageDuration, 0, null, false)]
-    [InlineData(ScheduleConstraintKind.MaxOutageDuration, 2, 5, false)]
-    [InlineData(ScheduleConstraintKind.MinGapBetweenOutages, 1, null, true)]
-    [InlineData(ScheduleConstraintKind.MaxConcurrentLoad, null, 10, true)]
-    [InlineData(ScheduleConstraintKind.MaxConcurrentLoad, null, null, false)]
-    [InlineData(ScheduleConstraintKind.MaxConcurrentLoad, null, 0, false)]
-    [InlineData(ScheduleConstraintKind.MaxConcurrentLoad, 2, 10, false)]
-    [InlineData((ScheduleConstraintKind)99, 2, null, false)]
-    public void ConstraintValidator_ChecksFieldsPerKind(
-        ScheduleConstraintKind kind,
-        int? hours,
-        int? load,
-        bool valid)
-    {
-        var request = new AddScheduleConstraintRequest
-        {
-            Kind = kind,
-            DurationLimit = hours is null ? null : Duration.FromHours(hours.Value),
-            LoadLimitMw = load
-        };
-
-        new AddScheduleConstraintRequestValidator().Validate(request).IsValid.ShouldBe(valid);
-    }
-
-    [Fact]
-    public void ConstraintValidator_RejectsQueueScopeForLoadAndSectorScopeForDuration()
-    {
-        var load = new AddScheduleConstraintRequest
-        {
-            Kind = ScheduleConstraintKind.MaxConcurrentLoad,
-            LoadLimitMw = 5,
-            QueueId = Guid.NewGuid()
-        };
-        var duration = new AddScheduleConstraintRequest
-        {
-            Kind = ScheduleConstraintKind.MaxOutageDuration,
-            DurationLimit = Duration.FromHours(1),
-            GridSectorId = Guid.NewGuid()
-        };
-        var validator = new AddScheduleConstraintRequestValidator();
-
-        validator.Validate(load).IsValid.ShouldBeFalse();
-        validator.Validate(duration).IsValid.ShouldBeFalse();
-    }
-
-    [Fact]
-    public void UpdateScheduleValidator_RequiresName()
-    {
-        var validator = new UpdateScheduleRequestValidator();
-
-        validator.Validate(new UpdateScheduleRequest { Name = "Plan" }).IsValid.ShouldBeTrue();
-        validator.Validate(new UpdateScheduleRequest { Name = " " }).IsValid.ShouldBeFalse();
+        context.Model.GetEntityTypes().Select(t => t.GetTableName())
+            .ShouldNotContain("schedule_constraints");
+        context.Model.GetEntityTypes().Select(t => t.GetTableName())
+            .ShouldNotContain("public_holidays");
     }
 }

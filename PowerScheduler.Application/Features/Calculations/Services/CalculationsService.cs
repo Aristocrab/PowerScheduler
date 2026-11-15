@@ -3,36 +3,21 @@ using Microsoft.EntityFrameworkCore;
 using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Calculations.Dtos;
-using PowerScheduler.Application.Features.Calculations.Interfaces;
-using PowerScheduler.Application.Features.Plugins.Services;
-using PowerScheduler.Domain.Entities;
-using PowerScheduler.Domain.Entities.Shared;
 using PowerScheduler.Domain.Enums;
-using PowerScheduler.PluginContract;
 
 namespace PowerScheduler.Application.Features.Calculations.Services;
 
 public sealed class CalculationsService : ICalculationsService
 {
     private readonly AppDbContext _db;
-    private readonly ICalculationQueue _queue;
-    private readonly IEnumerable<IScheduleSolver> _solvers;
-    private readonly IPluginAvailabilityService _availability;
 
-    public CalculationsService(
-        AppDbContext db,
-        ICalculationQueue queue,
-        IEnumerable<IScheduleSolver> solvers,
-        IPluginAvailabilityService availability)
+    public CalculationsService(AppDbContext db)
     {
         _db = db;
-        _queue = queue;
-        _solvers = solvers;
-        _availability = availability;
     }
 
     public async Task<PagedResult<CalculationResponse>> GetListAsync(
-        Guid? scheduleId,
+        Guid? regionId,
         CalculationStatus? status,
         int page,
         int pageSize,
@@ -42,9 +27,9 @@ public sealed class CalculationsService : ICalculationsService
         pageSize = PagingRules.ClampPageSize(pageSize);
 
         var query = _db.ScheduleCalculationJobs.AsNoTracking();
-        if (scheduleId is not null)
+        if (regionId is not null)
         {
-            query = query.Where(j => j.ScheduleId == scheduleId);
+            query = query.Where(j => j.RegionId == regionId);
         }
 
         if (status is not null)
@@ -75,72 +60,5 @@ public sealed class CalculationsService : ICalculationsService
             .FirstOrDefaultAsync(j => j.Id == id, cancellationToken);
 
         return job?.Adapt<CalculationResponse>();
-    }
-
-    public async Task<CalculationResponse> CreateAsync(
-        CreateCalculationRequest request,
-        CancellationToken cancellationToken)
-    {
-        var schedule = await _db.Schedules
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == request.ScheduleId, cancellationToken)
-            ?? throw new DomainException("Schedule does not exist.");
-
-        if (schedule.Status != ScheduleStatus.Draft)
-        {
-            throw new DomainException("A published schedule cannot be recalculated.", DomainErrorKind.Conflict);
-        }
-
-        var active = await _db.ScheduleCalculationJobs.AnyAsync(
-            j => j.ScheduleId == request.ScheduleId
-                 && (j.Status == CalculationStatus.Pending || j.Status == CalculationStatus.Running),
-            cancellationToken);
-        if (active)
-        {
-            throw new DomainException(
-                "A calculation for this schedule is already in progress.",
-                DomainErrorKind.Conflict);
-        }
-
-        var job = ScheduleCalculationJob.Create(
-            request.ScheduleId,
-            request.SolverKey,
-            request.SlotLength,
-            request.OutageSlotsPerQueue,
-            request.MaxConcurrentQueues);
-
-        _db.ScheduleCalculationJobs.Add(job);
-        await _db.SaveChangesAsync(cancellationToken);
-        await _queue.EnqueueAsync(job.Id, cancellationToken);
-
-        return job.Adapt<CalculationResponse>();
-    }
-
-    public async Task<PagedResult<SolverResponse>> GetSolversAsync(
-        int page,
-        int pageSize,
-        CancellationToken cancellationToken)
-    {
-        page = PagingRules.ClampPage(page);
-        pageSize = PagingRules.ClampPageSize(pageSize);
-
-        var availability = await _availability.GetAsync(cancellationToken);
-        var solvers = _solvers
-            .OrderBy(s => s.Key, StringComparer.Ordinal)
-            .Select(s => new SolverResponse
-            {
-                Key = s.Key,
-                DisplayName = s.DisplayName,
-                Enabled = !availability.DisabledSolverKeys.Contains(s.Key)
-            })
-            .ToList();
-
-        return new PagedResult<SolverResponse>
-        {
-            Items = solvers.Skip(PagingRules.Skip(page, pageSize)).Take(pageSize).ToList(),
-            Page = page,
-            PageSize = pageSize,
-            TotalCount = solvers.Count
-        };
     }
 }

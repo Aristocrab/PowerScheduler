@@ -4,6 +4,10 @@ using PowerScheduler.Domain.Enums;
 
 namespace PowerScheduler.Domain.Entities;
 
+/// <summary>
+/// One run of the schedule generator for one region. Jobs are created by the system only; the table of
+/// jobs is the read-only history of generations.
+/// </summary>
 public sealed class ScheduleCalculationJob : Entity
 {
     public const int SolverKeyMaxLength = 100;
@@ -13,15 +17,14 @@ public sealed class ScheduleCalculationJob : Entity
     {
     }
 
-    public Guid ScheduleId { get; private set; }
+    public Guid RegionId { get; private set; }
 
+    /// <summary>
+    /// The algorithm that was active when the run started; empty while the run is still pending.
+    /// </summary>
     public string SolverKey { get; private set; } = string.Empty;
 
     public Duration SlotLength { get; private set; }
-
-    public int OutageSlotsPerQueue { get; private set; }
-
-    public int MaxConcurrentQueues { get; private set; }
 
     public CalculationStatus Status { get; private set; }
 
@@ -35,21 +38,11 @@ public sealed class ScheduleCalculationJob : Entity
 
     public string[] Warnings { get; private set; } = [];
 
-    public static ScheduleCalculationJob Create(
-        Guid scheduleId,
-        string solverKey,
-        Duration slotLength,
-        int outageSlotsPerQueue,
-        int maxConcurrentQueues)
+    public static ScheduleCalculationJob Create(Guid regionId, Duration slotLength)
     {
-        if (scheduleId == Guid.Empty)
+        if (regionId == Guid.Empty)
         {
-            throw new DomainException("Schedule is required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(solverKey) || solverKey.Length > SolverKeyMaxLength)
-        {
-            throw new DomainException("Solver key is required.");
+            throw new DomainException("Region is required.");
         }
 
         if (slotLength <= Duration.Zero)
@@ -57,34 +50,27 @@ public sealed class ScheduleCalculationJob : Entity
             throw new DomainException("Slot length must be positive.");
         }
 
-        if (outageSlotsPerQueue < 1)
-        {
-            throw new DomainException("At least one outage slot per queue is required.");
-        }
-
-        if (maxConcurrentQueues < 1)
-        {
-            throw new DomainException("At least one queue must be allowed to be off at a time.");
-        }
-
         return new ScheduleCalculationJob
         {
-            ScheduleId = scheduleId,
-            SolverKey = solverKey,
+            RegionId = regionId,
             SlotLength = slotLength,
-            OutageSlotsPerQueue = outageSlotsPerQueue,
-            MaxConcurrentQueues = maxConcurrentQueues,
             Status = CalculationStatus.Pending
         };
     }
 
-    public void Start(Instant now)
+    public void Start(string solverKey, Instant now)
     {
         if (Status != CalculationStatus.Pending)
         {
             throw new DomainException("Only a pending calculation can be started.", DomainErrorKind.Conflict);
         }
 
+        if (string.IsNullOrWhiteSpace(solverKey) || solverKey.Length > SolverKeyMaxLength)
+        {
+            throw new DomainException("Solver key is required.");
+        }
+
+        SolverKey = solverKey;
         Status = CalculationStatus.Running;
         StartedAt = now;
     }

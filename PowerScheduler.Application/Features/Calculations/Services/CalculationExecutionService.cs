@@ -1,9 +1,11 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NodaTime;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Plugins.Services;
+using PowerScheduler.Application.Features.Settings;
 using PowerScheduler.Domain.Entities;
 using PowerScheduler.Domain.Entities.Shared;
 using PowerScheduler.Domain.Enums;
@@ -73,7 +75,8 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
             return;
         }
 
-        job.Start(_clock.GetCurrentInstant());
+        var settings = await _db.GetSettingsAsync(cancellationToken);
+        job.Start(settings.ActiveSolverKey, _clock.GetCurrentInstant());
         await _db.SaveChangesAsync(cancellationToken);
 
         try
@@ -102,94 +105,164 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
 
     private async Task<Outcome> RunAsync(ScheduleCalculationJob job, CancellationToken cancellationToken)
     {
-        var schedule = await _db.Schedules
-            .Include(s => s.Slots)
-            .Include(s => s.Constraints)
-            .FirstOrDefaultAsync(s => s.Id == job.ScheduleId, cancellationToken)
-            ?? throw new DomainException("The schedule no longer exists.");
-
         var region = await _db.Regions
             .Include(r => r.ConsumerQueues)
-            .FirstOrDefaultAsync(r => r.Id == schedule.RegionId, cancellationToken)
-            ?? throw new DomainException("The region of the schedule no longer exists.");
+            .FirstOrDefaultAsync(r => r.Id == job.RegionId, cancellationToken)
+            ?? throw new DomainException("The region no longer exists.");
 
-        if (region.ConsumerQueues.Count == 0)
+        if (region.CapacityMw is not { } capacity)
         {
-            throw new DomainException("The region has no consumer queues to schedule.");
+            throw new DomainException("The region has no capacity set.");
         }
 
         var availability = await _availability.GetAsync(cancellationToken);
         if (availability.DisabledSolverKeys.Contains(job.SolverKey))
         {
-            throw new DomainException($"Solver '{job.SolverKey}' belongs to a disabled plugin.");
+            throw new DomainException($"Algorithm '{job.SolverKey}' is unavailable: its plugin is disabled.");
         }
 
         var solver = _serviceProvider.GetKeyedService<IScheduleSolver>(job.SolverKey)
-            ?? throw new DomainException($"Solver '{job.SolverKey}' is not registered.");
+            ?? throw new DomainException($"Algorithm '{job.SolverKey}' is unavailable: it is not registered.");
 
-        var slots = CalculationSlotGrid.Build(schedule.StartsAt, schedule.EndsAt, job.SlotLength);
-        if (slots.Count > MaxSlots)
+        var zone = DateTimeZoneProviders.Tzdb[TimeZoneId];
+        var now = _clock.GetCurrentInstant();
+        var today = now.InZone(zone).Date;
+        var days = new[] { today, today.PlusDays(1) }
+            .Select(date => new DayRange(
+                date,
+                date.AtStartOfDayInZone(zone).ToInstant(),
+                date.PlusDays(1).AtStartOfDayInZone(zone).ToInstant()))
+            .ToList();
+
+        var dayStarts = days.Select(d => d.Start).ToList();
+        var schedules = await _db.Schedules
+            .Include(s => s.Slots)
+            .Where(s => s.RegionId == region.Id && dayStarts.Contains(s.StartsAt))
+            .ToListAsync(cancellationToken);
+
+        // Only slots that have not started yet are planned: finished and running slots are history. The one
+        // exception is a day that has no schedule yet: nothing exists to protect, so its running slot is planned.
+        var todayIsNew = schedules.All(s => s.StartsAt != days[0].Start);
+        var slots = new List<SlotDescriptor>();
+        foreach (var day in days)
         {
-            throw new DomainException(
-                $"The period contains {slots.Count} slots; at most {MaxSlots} are supported. Use a longer slot length.");
-        }
-
-        var warnings = new List<string>();
-        var period = new Interval(schedule.StartsAt, schedule.EndsAt);
-        var factorScores = await EvaluateFactorsAsync(
-            region,
-            period,
-            slots,
-            availability.DisabledFactorKeys,
-            warnings,
-            cancellationToken);
-
-        var problem = new SchedulingProblem
-        {
-            RegionId = region.Id,
-            Period = period,
-            Slots = slots,
-            Queues = region.ConsumerQueues
-                .Select(q => new QueueDescriptor
-                {
-                    QueueId = q.Id,
-                    GridSectorId = q.GridSectorId,
-                    Number = q.Number,
-                    PriorityLevel = (int)q.Priority,
-                    LoadMw = q.LoadMw
-                })
-                .ToList(),
-            Constraints = schedule.Constraints.Select(ToDescriptor).ToList(),
-            FactorScores = factorScores,
-            OutageSlotsPerQueue = job.OutageSlotsPerQueue,
-            MaxConcurrentQueues = job.MaxConcurrentQueues
-        };
-
-        var solution = await solver.SolveAsync(problem, cancellationToken);
-        warnings.AddRange(solution.Warnings);
-
-        var queuesById = region.ConsumerQueues.ToDictionary(q => q.Id);
-        var validIndexes = slots.Select(s => s.Index).ToHashSet();
-        foreach (var assignment in solution.Assignments)
-        {
-            if (!queuesById.ContainsKey(assignment.QueueId) || !validIndexes.Contains(assignment.SlotIndex))
+            foreach (var slot in CalculationSlotGrid.Build(day.Start, day.End, job.SlotLength))
             {
-                throw new DomainException($"Solver '{job.SolverKey}' returned an assignment outside the problem.");
+                var running = todayIsNew && day.Date == today && slot.Interval.End > now;
+                if (slot.Interval.Start >= now || running)
+                {
+                    slots.Add(new SlotDescriptor { Index = slots.Count, Interval = slot.Interval });
+                }
             }
         }
 
-        var outages = OutageMerger.Merge(solution.Assignments, slots);
-
-        schedule.ClearSlots();
-        foreach (var outage in outages)
+        if (slots.Count == 0 || slots.Count > MaxSlots)
         {
-            var queue = queuesById[outage.QueueId];
-            schedule.AddSlot(queue.Id, queue.GridSectorId, outage.StartsAt, outage.EndsAt, queue.LoadMw);
+            throw new DomainException($"The planning horizon contains {slots.Count} slots, which is not supported.");
         }
 
-        warnings.AddRange(schedule.FindViolations().Select(v => $"Constraint violated: {v.Message}"));
+        var cutoff = slots[0].Interval.Start;
+        var warnings = new List<string>();
+        var queues = region.ConsumerQueues.ToList();
+        var queuesById = queues.ToDictionary(q => q.Id);
+        if (queues.Count == 0)
+        {
+            warnings.Add("The region has no consumer queues, so no outages are planned.");
+        }
 
-        return new Outcome(outages.Count, warnings);
+        var required = Math.Max(0m, queues.Sum(q => q.LoadMw) - capacity);
+        var merged = new List<MergedOutage>();
+        if (required > 0)
+        {
+            var period = new Interval(cutoff, slots[^1].Interval.End);
+            var factorScores = await EvaluateFactorsAsync(
+                region,
+                period,
+                slots,
+                availability.DisabledFactorKeys,
+                warnings,
+                cancellationToken);
+
+            var problem = new SchedulingProblem
+            {
+                RegionId = region.Id,
+                Period = period,
+                Slots = slots,
+                Queues = queues
+                    .Select(q => new QueueDescriptor
+                    {
+                        QueueId = q.Id,
+                        GridSectorId = q.GridSectorId,
+                        Number = q.Number,
+                        PriorityLevel = (int)q.Priority,
+                        LoadMw = q.LoadMw
+                    })
+                    .ToList(),
+                Constraints = [],
+                FactorScores = factorScores,
+                RequiredOutageLoadMw = required
+            };
+
+            var solution = await solver.SolveAsync(problem, cancellationToken);
+            warnings.AddRange(solution.Warnings);
+
+            var validIndexes = slots.Select(s => s.Index).ToHashSet();
+            foreach (var assignment in solution.Assignments)
+            {
+                if (!queuesById.ContainsKey(assignment.QueueId) || !validIndexes.Contains(assignment.SlotIndex))
+                {
+                    throw new DomainException($"Algorithm '{job.SolverKey}' returned an assignment outside the problem.");
+                }
+            }
+
+            merged.AddRange(OutageMerger.Merge(solution.Assignments, slots));
+        }
+
+        var planned = 0;
+        foreach (var day in days)
+        {
+            var schedule = schedules.FirstOrDefault(s => s.StartsAt == day.Start);
+            if (schedule is null)
+            {
+                schedule = Schedule.CreatePublished(
+                    region.Id,
+                    string.Create(CultureInfo.InvariantCulture, $"{region.Name} {day.Date:yyyy-MM-dd}"),
+                    day.Start,
+                    day.End,
+                    now);
+                _db.Schedules.Add(schedule);
+            }
+
+            // A queue whose outage is already running keeps it: new outages start after it ends.
+            var runningUntil = schedule.Slots
+                .Where(s => s.StartsAt < cutoff && s.EndsAt > cutoff)
+                .GroupBy(s => s.QueueId)
+                .ToDictionary(g => g.Key, g => g.Max(s => s.EndsAt));
+
+            var outages = new List<PlannedOutage>();
+            foreach (var outage in merged)
+            {
+                var startsAt = Instant.Max(outage.StartsAt, day.Start);
+                var endsAt = Instant.Min(outage.EndsAt, day.End);
+                if (runningUntil.TryGetValue(outage.QueueId, out var until))
+                {
+                    startsAt = Instant.Max(startsAt, until);
+                }
+
+                if (startsAt >= endsAt)
+                {
+                    continue;
+                }
+
+                var queue = queuesById[outage.QueueId];
+                outages.Add(new PlannedOutage(queue.Id, queue.GridSectorId, startsAt, endsAt, queue.LoadMw));
+            }
+
+            schedule.RebuildFrom(cutoff, outages);
+            planned += outages.Count;
+        }
+
+        return new Outcome(planned, warnings);
     }
 
     private async Task<IReadOnlyList<WeightedFactorScores>> EvaluateFactorsAsync(
@@ -247,20 +320,21 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
         return scores;
     }
 
-    private static ConstraintDescriptor ToDescriptor(ScheduleConstraint constraint) => new()
+    private sealed class DayRange
     {
-        Kind = constraint.Kind switch
+        public DayRange(LocalDate date, Instant start, Instant end)
         {
-            ScheduleConstraintKind.MaxOutageDuration => ConstraintKind.MaxOutageDuration,
-            ScheduleConstraintKind.MinGapBetweenOutages => ConstraintKind.MinGapBetweenOutages,
-            ScheduleConstraintKind.MaxConcurrentLoad => ConstraintKind.MaxConcurrentLoad,
-            _ => throw new DomainException("Constraint kind is invalid.")
-        },
-        QueueId = constraint.QueueId,
-        GridSectorId = constraint.GridSectorId,
-        Duration = constraint.DurationLimit,
-        LoadMw = constraint.LoadLimitMw
-    };
+            Date = date;
+            Start = start;
+            End = end;
+        }
+
+        public LocalDate Date { get; }
+
+        public Instant Start { get; }
+
+        public Instant End { get; }
+    }
 
     private sealed class Outcome
     {
