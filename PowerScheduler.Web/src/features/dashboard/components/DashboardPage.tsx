@@ -59,7 +59,7 @@ export function DashboardPage() {
               )}
             </QueryState>
             <Card withBorder p="md">
-              <Text fw={500} mb="xs">
+              <Text className="ps-heading" mb="xs">
                 {t('dashboard.topRegions')}
               </Text>
               <QueryState query={regions}>{(items) => <TopRegionsChart regions={items} />}</QueryState>

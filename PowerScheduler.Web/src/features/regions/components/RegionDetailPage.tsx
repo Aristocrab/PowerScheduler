@@ -48,7 +48,7 @@ export function RegionDetailPage() {
                 <Card key={sector.id} withBorder>
                   <Group justify="space-between" mb="xs">
                     <Group gap="sm">
-                      <Text fw={600}>{sector.name}</Text>
+                      <Text className="ps-heading">{sector.name}</Text>
                       <Badge variant="light">
                         {Number(sector.capacityMw).toFixed(1)} {t('common.mw')}
                       </Badge>

@@ -7,6 +7,8 @@
   --ps-surface-2: #222222;
   --ps-surface-3: #2a2a2a;
   --ps-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  /* Bricolage has no Cyrillic: Ukrainian headers fall back to Geist Bold per glyph. */
+  --ps-heading: 'Bricolage Grotesque Variable', 'Geist Variable', system-ui, sans-serif;
 }
 
 /* ---------- dark (default) ---------- */
@@ -79,12 +81,16 @@
 
 /* ---------- both schemes ---------- */
 
-/* Titles are Geist Bold. */
+/* Headers: Bricolage Grotesque (Latin) with Geist Bold fallback (Cyrillic). */
 h1,
 h2,
 h3,
 h4,
-.mantine-Title-root {
+.mantine-Title-root,
+.mantine-Drawer-title,
+.mantine-Modal-title,
+.ps-heading {
+  font-family: var(--ps-heading);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -110,6 +116,7 @@ h4,
 }
 
 .ps-wordmark {
+  font-family: var(--ps-heading);
   font-weight: 700;
   font-size: 0.78rem;
   letter-spacing: 0.26em;

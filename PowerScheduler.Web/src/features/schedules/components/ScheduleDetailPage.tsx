@@ -98,7 +98,7 @@ function Details({ schedule }: { schedule: ScheduleDetails }) {
       <Stack gap="md">
         <Card withBorder>
           <Group justify="space-between" mb="xs">
-            <Text fw={600}>{t('schedules.slots')}</Text>
+            <Text className="ps-heading">{t('schedules.slots')}</Text>
             <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setModal('slot')}>
               {t('schedules.addSlot')}
             </Button>
@@ -151,7 +151,7 @@ function Details({ schedule }: { schedule: ScheduleDetails }) {
 
         <Card withBorder>
           <Group justify="space-between" mb="xs">
-            <Text fw={600}>{t('schedules.constraints')}</Text>
+            <Text className="ps-heading">{t('schedules.constraints')}</Text>
             <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setModal('constraint')}>
               {t('schedules.addConstraint')}
             </Button>

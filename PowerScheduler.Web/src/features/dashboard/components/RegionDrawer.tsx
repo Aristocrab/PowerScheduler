@@ -27,7 +27,7 @@ export function RegionDrawer({ region, onClose }: Props) {
             return (
               <Stack key={sector.id} gap="xs">
                 <Group justify="space-between">
-                  <Text fw={500}>{sector.name}</Text>
+                  <Text className="ps-heading">{sector.name}</Text>
                   <Text size="sm" c="dimmed" className="ps-mono">
                     {t('dashboard.drawer.outageLoad')} {Number(sector.outageLoadMw).toFixed(1)} / {Number(sector.capacityMw).toFixed(1)} {t('common.mw')}
                   </Text>
