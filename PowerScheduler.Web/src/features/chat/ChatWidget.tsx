@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Group, Loader, Paper, Stack, Text, Textarea } from '@mantine/core'
 import { IconMessageChatbot, IconSend, IconX } from '@tabler/icons-react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/shared/api/http'
@@ -82,6 +82,7 @@ export function ChatWidget() {
 function ChatPanel({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const role = useSession((s) => s.role)
+  const client = useQueryClient()
   const [items, setItems] = useState<Item[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -109,8 +110,12 @@ function ChatPanel({ onClose }: { onClose: () => void }) {
       if (event.kind === 'Text') patchAssistant(id, { text: event.text ?? '' })
       else if (event.kind === 'Approvals')
         patchAssistant(id, { text: event.text ?? '', status: 'done', toolRequests: event.toolRequests ?? [] })
-      else if (event.kind === 'Done')
+      else if (event.kind === 'Done') {
         patchAssistant(id, { text: event.text ?? '', followUps: event.followUps ?? [], status: 'done' })
+        // the answer after a confirmed change: whatever is on the screen may be out of date now
+        const last = history[history.length - 1]
+        if (last?.kind === 'decision' && last.approved) void client.invalidateQueries()
+      }
       else patchAssistant(id, { status: 'error', errorCode: event.errorCode ?? 'failed' })
     }
 
@@ -287,7 +292,8 @@ function ToolRequestView({ request }: { request: ToolRequest }) {
   const { t } = useTranslation()
   let entries: [string, unknown][] = []
   try {
-    entries = Object.entries(JSON.parse(request.arguments) as Record<string, unknown>)
+    // values the assistant left out (null) stay as they are, so they are not shown
+    entries = Object.entries(JSON.parse(request.arguments) as Record<string, unknown>).filter(([, value]) => value !== null)
   } catch {
     // unreadable arguments: show only the title
   }
@@ -299,7 +305,8 @@ function ToolRequestView({ request }: { request: ToolRequest }) {
       </Text>
       {entries.map(([key, value]) => (
         <Text key={key} size="xs" c="dimmed">
-          {key}: {value === null ? '—' : String(value)}
+          {t(`chat.args.${key}`, { defaultValue: key })}:{' '}
+          {typeof value === 'boolean' ? t(value ? 'common.yes' : 'common.no') : String(value)}
         </Text>
       ))}
     </div>

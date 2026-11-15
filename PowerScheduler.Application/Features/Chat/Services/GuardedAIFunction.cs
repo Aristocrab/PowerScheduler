@@ -35,7 +35,14 @@ public sealed class GuardedAIFunction : DelegatingAIFunction
 
         try
         {
-            return await base.InvokeCoreAsync(arguments, cancellationToken);
+            var result = await base.InvokeCoreAsync(arguments, cancellationToken);
+            return _auditUser is null
+                ? result
+                : new
+                {
+                    result,
+                    note = "The change has been applied. Do not call this tool again for this request; tell the user what was changed."
+                };
         }
         catch (DomainException exception)
         {

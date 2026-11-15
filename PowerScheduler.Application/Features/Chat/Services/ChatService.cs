@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -20,6 +21,11 @@ public sealed class ChatService : IChatService
     public const int MaxOutputTokens = 800;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// Per service and model: whether function tools only work with the reasoning switched off.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, bool> NoReasoningModels = new();
 
     private readonly AppDbContext _db;
     private readonly ISecretProtector _secrets;
@@ -69,7 +75,10 @@ public sealed class ChatService : IChatService
         var tools = _tools.Create(role, userName);
         var messages = BuildMessages(request, role);
 
-        using var client = _clients.Create(baseUrl, apiKey, model)
+        var inner = _clients.Create(baseUrl, apiKey, model);
+        var withoutReasoning = await RequiresNoReasoningAsync(inner, $"{baseUrl}|{model}", cancellationToken);
+
+        using var client = inner
             .AsBuilder()
             .UseFunctionInvocation(configure: invoking => invoking.MaximumIterationsPerRequest = MaxToolCallsInARow)
             .Build();
@@ -78,7 +87,8 @@ public sealed class ChatService : IChatService
         {
             Tools = [.. tools],
             MaxOutputTokens = MaxOutputTokens,
-            ResponseFormat = ChatResponseFormat.ForJsonSchema<ChatReply>(JsonOptions)
+            ResponseFormat = ChatResponseFormat.ForJsonSchema<ChatReply>(JsonOptions),
+            Reasoning = withoutReasoning ? new ReasoningOptions { Effort = ReasoningEffort.None } : null
         };
 
         var json = new StringBuilder();
@@ -87,7 +97,6 @@ public sealed class ChatService : IChatService
 
         var enumerator = client.GetStreamingResponseAsync(messages, options, cancellationToken)
             .GetAsyncEnumerator(cancellationToken);
-        var retriedWithoutReasoning = false;
         try
         {
             while (true)
@@ -108,18 +117,6 @@ public sealed class ChatService : IChatService
                 {
                     lastFailure = exception;
                     failed = true;
-                }
-
-                // Reasoning models refuse function tools unless the reasoning is switched off; other models refuse
-                // the reasoning setting. So it is only sent after the service itself asked for it.
-                if (failed && !retriedWithoutReasoning && json.Length == 0 && lastFailure?.Message.Contains("reasoning_effort", StringComparison.Ordinal) == true)
-                {
-                    retriedWithoutReasoning = true;
-                    options.Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None };
-                    await enumerator.DisposeAsync();
-                    enumerator = client.GetStreamingResponseAsync(messages, options, cancellationToken)
-                        .GetAsyncEnumerator(cancellationToken);
-                    continue;
                 }
 
                 if (failed || update is null)
@@ -195,6 +192,44 @@ public sealed class ChatService : IChatService
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Reasoning models refuse function tools unless their reasoning is switched off, while other models refuse
+    /// the reasoning setting. A tiny probe finds out which kind the model is, once per model and process; it
+    /// has to happen before the real request because a failure there could come after a confirmed change ran.
+    /// </summary>
+    private async Task<bool> RequiresNoReasoningAsync(IChatClient client, string key, CancellationToken cancellationToken)
+    {
+        if (NoReasoningModels.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+
+        var probeOptions = new ChatOptions
+        {
+            Tools = [AIFunctionFactory.Create(() => "ok", "ping", "Does nothing.")],
+            MaxOutputTokens = 16
+        };
+
+        bool required;
+        try
+        {
+            await client.GetResponseAsync("ping", probeOptions, cancellationToken);
+            required = false;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            required = exception.Message.Contains("reasoning_effort", StringComparison.Ordinal);
+            if (!required)
+            {
+                // Some other failure: not cached, and the real request reports it.
+                return false;
+            }
+        }
+
+        NoReasoningModels[key] = required;
+        return required;
     }
 
     private static ChatStreamEvent Error(string code) => new() { Kind = ChatStreamEventKind.Error, ErrorCode = code };
