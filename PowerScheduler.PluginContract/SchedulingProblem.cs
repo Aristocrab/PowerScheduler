@@ -23,6 +23,12 @@ public sealed class SchedulingProblem
     public decimal RequiredOutageLoadMw { get; init; }
 
     /// <summary>
+    /// Whether critical consumers may be switched off as a last resort. When false, a solver must never
+    /// switch them off, even if the required load then cannot be covered.
+    /// </summary>
+    public bool AllowCriticalCuts { get; init; } = true;
+
+    /// <summary>
     /// Not used by the generator since schedules are driven by <see cref="RequiredOutageLoadMw"/>; kept so
     /// that existing plugins keep compiling.
     /// </summary>

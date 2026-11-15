@@ -91,7 +91,7 @@ public sealed class FactorsService : IFactorsService
         await _db.SaveChangesAsync(cancellationToken);
 
         // A new weight or switch changes how schedules are built, so rebuild at once.
-        await _generation.RequestAsync(null, cancellationToken);
+        await _generation.RequestAutomaticAsync(null, cancellationToken);
         return ToResponse(factor, await PluginReferences.ByFactorKeyAsync(_db, cancellationToken));
     }
 

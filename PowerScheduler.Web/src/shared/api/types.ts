@@ -132,6 +132,10 @@ export interface RegionCapacity {
 
 export interface Settings {
   dailyGenerationTime: LocalTimeString
+  horizonDays: number
+  slotLengthMinutes: number
+  autoGenerationEnabled: boolean
+  allowCriticalCuts: boolean
   aiBaseUrl?: string | null
   aiApiKeyConfigured: boolean
 }

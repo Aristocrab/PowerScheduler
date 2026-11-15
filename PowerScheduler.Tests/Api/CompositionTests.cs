@@ -14,7 +14,6 @@ using PowerScheduler.Application.Features.Calculations.Services;
 using PowerScheduler.Application.Features.Factors;
 using PowerScheduler.Application.Features.Factors.Interfaces;
 using PowerScheduler.Application.Features.Factors.Services;
-using PowerScheduler.Application.Features.Generation;
 using PowerScheduler.Application.Features.Generation.Services;
 using PowerScheduler.Application.Features.Overview.Services;
 using PowerScheduler.Application.Features.Plugins;
@@ -45,7 +44,6 @@ public sealed class CompositionTests
 
         services.Configure<WeatherOptions>(_ => { });
         services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>();
-        services.Configure<SchedulingOptions>(_ => { });
         services.AddDataProtection();
         services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
         services.AddBuiltInFactors();

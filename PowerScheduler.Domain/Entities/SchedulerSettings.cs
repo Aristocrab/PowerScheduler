@@ -4,7 +4,7 @@ using PowerScheduler.Domain.Entities.Shared;
 namespace PowerScheduler.Domain.Entities;
 
 /// <summary>
-/// The single row of system-wide settings: when schedules are generated each day, which algorithm builds
+/// The single row of system-wide settings: when and how schedules are generated, which algorithm builds
 /// them, and the connection to an OpenAI-compatible service (stored for later use).
 /// </summary>
 public sealed class SchedulerSettings : Entity
@@ -13,6 +13,13 @@ public sealed class SchedulerSettings : Entity
     public const int UrlMaxLength = 500;
     public const string DefaultSolverKey = "round-robin-fairness";
 
+    public const int MinHorizonDays = 1;
+    public const int MaxHorizonDays = 7;
+    public const int DefaultHorizonDays = 2;
+
+    public static readonly IReadOnlyList<int> AllowedSlotLengthsMinutes = [15, 30, 60];
+    public const int DefaultSlotLengthMinutes = 60;
+
     private SchedulerSettings()
     {
     }
@@ -20,6 +27,27 @@ public sealed class SchedulerSettings : Entity
     public LocalTime DailyGenerationTime { get; private set; }
 
     public string ActiveSolverKey { get; private set; } = DefaultSolverKey;
+
+    /// <summary>
+    /// How many calendar days (starting today) always have a schedule.
+    /// </summary>
+    public int HorizonDays { get; private set; } = DefaultHorizonDays;
+
+    /// <summary>
+    /// The length of one planning slot; changes only affect the part of the schedule that has not started.
+    /// </summary>
+    public int SlotLengthMinutes { get; private set; } = DefaultSlotLengthMinutes;
+
+    /// <summary>
+    /// When off, the system does not start generations by itself (daily, at startup, after changes); the
+    /// manual "generate" action still works.
+    /// </summary>
+    public bool AutoGenerationEnabled { get; private set; } = true;
+
+    /// <summary>
+    /// Whether critical consumers may be switched off as a last resort when nothing else covers the deficit.
+    /// </summary>
+    public bool AllowCriticalCuts { get; private set; } = true;
 
     public string? AiBaseUrl { get; private set; }
 
@@ -38,6 +66,33 @@ public sealed class SchedulerSettings : Entity
     public void ChangeDailyGenerationTime(LocalTime time)
     {
         DailyGenerationTime = new LocalTime(time.Hour, time.Minute);
+    }
+
+    public void ChangeGeneration(int horizonDays, int slotLengthMinutes, bool autoGenerationEnabled, bool allowCriticalCuts)
+    {
+        if (horizonDays < MinHorizonDays || horizonDays > MaxHorizonDays)
+        {
+            throw new DomainException($"The planning horizon must be between {MinHorizonDays} and {MaxHorizonDays} days.");
+        }
+
+        if (!AllowedSlotLengthsMinutes.Contains(slotLengthMinutes))
+        {
+            throw new DomainException(
+                $"The slot length must be one of {string.Join(", ", AllowedSlotLengthsMinutes)} minutes.");
+        }
+
+        HorizonDays = horizonDays;
+        SlotLengthMinutes = slotLengthMinutes;
+        AutoGenerationEnabled = autoGenerationEnabled;
+        AllowCriticalCuts = allowCriticalCuts;
+    }
+
+    /// <summary>
+    /// Puts the four generation settings back to their defaults; time, algorithm and AI connection are kept.
+    /// </summary>
+    public void ResetGenerationDefaults()
+    {
+        ChangeGeneration(DefaultHorizonDays, DefaultSlotLengthMinutes, autoGenerationEnabled: true, allowCriticalCuts: true);
     }
 
     public void SelectSolver(string solverKey)

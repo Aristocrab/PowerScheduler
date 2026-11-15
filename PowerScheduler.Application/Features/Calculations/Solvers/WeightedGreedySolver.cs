@@ -27,7 +27,9 @@ public sealed class WeightedGreedySolver : IScheduleSolver
 
     public Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken)
     {
-        var ordered = SolverSupport.QueuesByPriority(problem);
+        var ordered = SolverSupport.QueuesByPriority(problem)
+            .Where(q => problem.AllowCriticalCuts || !SolverSupport.IsCritical(q))
+            .ToList();
         var tolerance = SolverSupport.CombinedTolerance(problem);
         var required = problem.RequiredOutageLoadMw;
         var cuts = ordered.ToDictionary(q => q.QueueId, _ => 0);

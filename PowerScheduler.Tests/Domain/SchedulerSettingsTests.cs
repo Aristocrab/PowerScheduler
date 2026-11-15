@@ -76,4 +76,65 @@ public sealed class SchedulerSettingsTests
         settings.ChangeAiApiKey(null);
         settings.AiApiKeyConfigured.ShouldBeFalse();
     }
+
+    [Fact]
+    public void CreateDefault_HasTheDefaultGenerationSettings()
+    {
+        var settings = SchedulerSettings.CreateDefault();
+
+        settings.HorizonDays.ShouldBe(2);
+        settings.SlotLengthMinutes.ShouldBe(60);
+        settings.AutoGenerationEnabled.ShouldBeTrue();
+        settings.AllowCriticalCuts.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ChangeGeneration_StoresTheFourValues()
+    {
+        var settings = SchedulerSettings.CreateDefault();
+
+        settings.ChangeGeneration(5, 30, autoGenerationEnabled: false, allowCriticalCuts: false);
+
+        settings.HorizonDays.ShouldBe(5);
+        settings.SlotLengthMinutes.ShouldBe(30);
+        settings.AutoGenerationEnabled.ShouldBeFalse();
+        settings.AllowCriticalCuts.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(0, 60)]
+    [InlineData(8, 60)]
+    [InlineData(-1, 60)]
+    [InlineData(2, 0)]
+    [InlineData(2, 45)]
+    [InlineData(2, 90)]
+    public void ChangeGeneration_RejectsValuesOutsideTheAllowedSet(int horizon, int slot)
+    {
+        var settings = SchedulerSettings.CreateDefault();
+
+        Should.Throw<DomainException>(() => settings.ChangeGeneration(horizon, slot, true, true));
+
+        settings.HorizonDays.ShouldBe(2);
+        settings.SlotLengthMinutes.ShouldBe(60);
+    }
+
+    [Fact]
+    public void ResetGenerationDefaults_RestoresOnlyTheGenerationSettings()
+    {
+        var settings = SchedulerSettings.CreateDefault();
+        settings.ChangeDailyGenerationTime(new LocalTime(3, 30));
+        settings.SelectSolver("weighted-greedy");
+        settings.ChangeAiConnection("https://api.example.com/v1");
+        settings.ChangeGeneration(6, 15, autoGenerationEnabled: false, allowCriticalCuts: false);
+
+        settings.ResetGenerationDefaults();
+
+        settings.HorizonDays.ShouldBe(2);
+        settings.SlotLengthMinutes.ShouldBe(60);
+        settings.AutoGenerationEnabled.ShouldBeTrue();
+        settings.AllowCriticalCuts.ShouldBeTrue();
+        settings.DailyGenerationTime.ShouldBe(new LocalTime(3, 30));
+        settings.ActiveSolverKey.ShouldBe("weighted-greedy");
+        settings.AiBaseUrl.ShouldBe("https://api.example.com/v1");
+    }
 }

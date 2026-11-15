@@ -1,9 +1,11 @@
-import { Button, Group, Stack, Text } from '@mantine/core'
+import { Alert, Button, Group, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import type { Schedule, ScheduleStatus } from '@/shared/api/types'
+import { api } from '@/shared/api/http'
+import type { Schedule, ScheduleStatus, Settings } from '@/shared/api/types'
 import { formatDateTime } from '@/shared/time'
 import { DataTable } from '@/shared/ui/DataTable'
 import { notifyError } from '@/shared/ui/mutations'
@@ -26,6 +28,7 @@ export function SchedulesPage() {
   const [regionId, setRegionId] = useState<string | null>(null)
   const list = useScheduleList(page, regionId)
   const generate = useGenerateSchedules()
+  const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<Settings>('/api/Settings') })
 
   const runGeneration = () =>
     generate.mutate(undefined, {
@@ -50,6 +53,11 @@ export function SchedulesPage() {
       <Text size="sm" c="dimmed">
         {t('schedules.hint')}
       </Text>
+      {settings.data && !settings.data.autoGenerationEnabled && (
+        <Alert color="yellow" title={t('schedules.autoOffTitle')}>
+          {t('schedules.autoOff')}
+        </Alert>
+      )}
       <Group>
         <RegionSelect
           clearable

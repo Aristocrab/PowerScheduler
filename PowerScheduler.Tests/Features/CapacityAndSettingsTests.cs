@@ -42,22 +42,57 @@ public sealed class CapacityAndSettingsTests
         var ok = new UpdateSettingsRequest
         {
             DailyGenerationTime = new LocalTime(0, 5),
+            HorizonDays = 2,
+            SlotLengthMinutes = 60,
+            AutoGenerationEnabled = true,
+            AllowCriticalCuts = true,
             AiBaseUrl = "https://api.example.com",
             AiApiKey = "sk-test"
         };
         var longKey = new UpdateSettingsRequest
         {
             DailyGenerationTime = new LocalTime(0, 5),
+            HorizonDays = 2,
+            SlotLengthMinutes = 60,
+            AutoGenerationEnabled = true,
+            AllowCriticalCuts = true,
             AiApiKey = new string('k', UpdateSettingsRequestValidator.ApiKeyMaxLength + 1)
         };
         var longUrl = new UpdateSettingsRequest
         {
             DailyGenerationTime = new LocalTime(0, 5),
+            HorizonDays = 2,
+            SlotLengthMinutes = 60,
+            AutoGenerationEnabled = true,
+            AllowCriticalCuts = true,
             AiBaseUrl = "https://" + new string('a', 600)
         };
 
         validator.Validate(ok).IsValid.ShouldBeTrue();
         validator.Validate(longKey).IsValid.ShouldBeFalse();
         validator.Validate(longUrl).IsValid.ShouldBeFalse();
+    }
+
+    private static UpdateSettingsRequest Generation(int horizon, int slot) => new()
+    {
+        DailyGenerationTime = new LocalTime(0, 5),
+        HorizonDays = horizon,
+        SlotLengthMinutes = slot,
+        AutoGenerationEnabled = true,
+        AllowCriticalCuts = true
+    };
+
+    [Theory]
+    [InlineData(1, 60, true)]
+    [InlineData(7, 15, true)]
+    [InlineData(2, 30, true)]
+    [InlineData(0, 60, false)]
+    [InlineData(8, 60, false)]
+    [InlineData(2, 45, false)]
+    [InlineData(2, 5, false)]
+    [InlineData(2, 120, false)]
+    public void SettingsValidator_BoundsHorizonAndSlotLength(int horizon, int slot, bool valid)
+    {
+        new UpdateSettingsRequestValidator().Validate(Generation(horizon, slot)).IsValid.ShouldBe(valid);
     }
 }

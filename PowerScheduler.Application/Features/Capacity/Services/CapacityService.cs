@@ -62,7 +62,7 @@ public sealed class CapacityService : ICapacityService
         await _db.SaveChangesAsync(cancellationToken);
 
         // Clearing the capacity stops generation; the existing schedules stay as history.
-        await _generation.RequestAsync(region.Id, cancellationToken);
+        await _generation.RequestAutomaticAsync(region.Id, cancellationToken);
 
         return ToResponse(region);
     }

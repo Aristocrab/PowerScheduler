@@ -127,7 +127,9 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
         var zone = DateTimeZoneProviders.Tzdb[TimeZoneId];
         var now = _clock.GetCurrentInstant();
         var today = now.InZone(zone).Date;
-        var days = new[] { today, today.PlusDays(1) }
+        var settings = await _db.GetSettingsAsync(cancellationToken);
+        var days = Enumerable.Range(0, settings.HorizonDays)
+            .Select(offset => today.PlusDays(offset))
             .Select(date => new DayRange(
                 date,
                 date.AtStartOfDayInZone(zone).ToInstant(),
@@ -200,7 +202,8 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
                     .ToList(),
                 Constraints = [],
                 FactorScores = factorScores,
-                RequiredOutageLoadMw = required
+                RequiredOutageLoadMw = required,
+                AllowCriticalCuts = settings.AllowCriticalCuts
             };
 
             var solution = await solver.SolveAsync(problem, cancellationToken);

@@ -81,7 +81,7 @@ public sealed class PluginsService : IPluginsService
         await _db.SaveChangesAsync(cancellationToken);
 
         // Switching a plugin on or off changes which factors and algorithms take part, so rebuild at once.
-        await _generation.RequestAsync(null, cancellationToken);
+        await _generation.RequestAutomaticAsync(null, cancellationToken);
         return plugin.Adapt<PluginResponse>();
     }
 

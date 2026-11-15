@@ -66,7 +66,7 @@ public sealed class AlgorithmsService : IAlgorithmsService
         await _db.SaveChangesAsync(cancellationToken);
 
         // A different algorithm builds different schedules, so rebuild at once.
-        await _generation.RequestAsync(null, cancellationToken);
+        await _generation.RequestAutomaticAsync(null, cancellationToken);
 
         return (await BuildAllAsync(cancellationToken)).First(a => a.Key == request.Key);
     }

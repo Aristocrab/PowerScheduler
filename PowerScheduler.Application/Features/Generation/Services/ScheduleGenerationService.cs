@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using NodaTime;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Calculations.Interfaces;
+using PowerScheduler.Application.Features.Settings;
 using PowerScheduler.Domain.Entities;
 using PowerScheduler.Domain.Enums;
 
@@ -12,16 +12,23 @@ public sealed class ScheduleGenerationService : IScheduleGenerationService
 {
     private readonly AppDbContext _db;
     private readonly ICalculationQueue _queue;
-    private readonly IOptions<SchedulingOptions> _options;
 
-    public ScheduleGenerationService(AppDbContext db, ICalculationQueue queue, IOptions<SchedulingOptions> options)
+    public ScheduleGenerationService(AppDbContext db, ICalculationQueue queue)
     {
         _db = db;
         _queue = queue;
-        _options = options;
     }
 
-    public async Task<int> RequestAsync(Guid? regionId, CancellationToken cancellationToken)
+    public Task<int> RequestAsync(Guid? regionId, CancellationToken cancellationToken) =>
+        QueueAsync(regionId, cancellationToken);
+
+    public async Task<int> RequestAutomaticAsync(Guid? regionId, CancellationToken cancellationToken)
+    {
+        var settings = await _db.GetSettingsAsync(cancellationToken);
+        return settings.AutoGenerationEnabled ? await QueueAsync(regionId, cancellationToken) : 0;
+    }
+
+    private async Task<int> QueueAsync(Guid? regionId, CancellationToken cancellationToken)
     {
         var regionIds = await _db.Regions
             .AsNoTracking()
@@ -41,10 +48,8 @@ public sealed class ScheduleGenerationService : IScheduleGenerationService
             .Select(j => j.RegionId)
             .ToListAsync(cancellationToken);
 
-        var slotLength = Duration.FromMinutes(Math.Clamp(
-            _options.Value.SlotLengthMinutes,
-            SchedulingOptions.MinSlotLengthMinutes,
-            SchedulingOptions.MaxSlotLengthMinutes));
+        var settings = await _db.GetSettingsAsync(cancellationToken);
+        var slotLength = Duration.FromMinutes(settings.SlotLengthMinutes);
 
         var jobs = regionIds
             .Except(waiting)

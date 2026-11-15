@@ -14,6 +14,10 @@ public sealed class SchedulerSettingsConfiguration : IEntityTypeConfiguration<Sc
         builder.Property(s => s.ActiveSolverKey).HasMaxLength(SchedulerSettings.SolverKeyMaxLength).IsRequired();
         builder.Property(s => s.AiBaseUrl).HasMaxLength(SchedulerSettings.UrlMaxLength);
         builder.Property(s => s.AiApiKeyProtected).HasMaxLength(2000);
+        builder.Property(s => s.HorizonDays).HasDefaultValue(SchedulerSettings.DefaultHorizonDays);
+        builder.Property(s => s.SlotLengthMinutes).HasDefaultValue(SchedulerSettings.DefaultSlotLengthMinutes);
+        builder.Property(s => s.AutoGenerationEnabled).HasDefaultValue(true);
+        builder.Property(s => s.AllowCriticalCuts).HasDefaultValue(true);
         builder.Ignore(s => s.AiApiKeyConfigured);
     }
 }

@@ -9,6 +9,14 @@ public sealed class SettingsResponse
     /// </summary>
     public required LocalTime DailyGenerationTime { get; init; }
 
+    public required int HorizonDays { get; init; }
+
+    public required int SlotLengthMinutes { get; init; }
+
+    public required bool AutoGenerationEnabled { get; init; }
+
+    public required bool AllowCriticalCuts { get; init; }
+
     public string? AiBaseUrl { get; init; }
 
     /// <summary>

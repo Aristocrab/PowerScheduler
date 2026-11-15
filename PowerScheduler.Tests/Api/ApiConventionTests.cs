@@ -151,4 +151,13 @@ public sealed class ApiConventionTests
         solvers.Select(s => s.Key).ShouldAllBe(key => PluginKey.IsValid(key));
         solvers.Select(s => s.Key).Distinct().Count().ShouldBe(solvers.Count);
     }
+
+    [Fact]
+    public void Settings_GenerationReset_IsAdminOnly()
+    {
+        var reset = typeof(SettingsController).GetMethod(nameof(SettingsController.ResetGenerationAsync))!;
+
+        reset.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(nameof(UserRole.Admin));
+        reset.GetCustomAttributes<HttpMethodAttribute>().SelectMany(a => a.HttpMethods).ShouldBe(["POST"]);
+    }
 }

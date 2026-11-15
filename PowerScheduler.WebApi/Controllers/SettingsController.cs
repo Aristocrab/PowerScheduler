@@ -32,4 +32,14 @@ public sealed class SettingsController : ControllerBase
     {
         return Ok(await _settingsService.UpdateAsync(request, cancellationToken));
     }
+
+    /// <summary>
+    /// Resets only the generation settings (horizon, slot length, automatic generation, critical cuts).
+    /// </summary>
+    [HttpPost("reset-generation")]
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    public async Task<ActionResult<SettingsResponse>> ResetGenerationAsync(CancellationToken cancellationToken)
+    {
+        return Ok(await _settingsService.ResetGenerationDefaultsAsync(cancellationToken));
+    }
 }

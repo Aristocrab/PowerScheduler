@@ -11,7 +11,6 @@ using PowerScheduler.Application.Features.Calculations.Interfaces;
 using PowerScheduler.Application.Features.Factors;
 using PowerScheduler.Application.Features.Factors.Interfaces;
 using PowerScheduler.Application.Features.Factors.Services;
-using PowerScheduler.Application.Features.Generation;
 using PowerScheduler.Application.Features.Settings;
 using PowerScheduler.Application.Features.Settings.Interfaces;
 using PowerScheduler.Application.Features.Settings.Services;
@@ -45,8 +44,6 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 
 builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection(WeatherOptions.SectionName));
 builder.Services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>();
-builder.Services.Configure<SchedulingOptions>(builder.Configuration.GetSection(SchedulingOptions.SectionName));
-
 var keysFolder = Path.GetFullPath(
     builder.Configuration["DataProtection:KeysFolder"] ?? "keys",
     builder.Environment.ContentRootPath);

@@ -28,6 +28,7 @@ pnpm typecheck && pnpm lint && pnpm build
 - `src/app` — providers, router, shell, top bar, route guard, error pages
 - `src/features/<feature>` — `api` hooks and components per feature (dashboard, schedules, calculations,
   factors, algorithms, capacity, regions, plugins, users, settings, auth)
+- The theme is dark only (there is no light mode or theme switch).
 - `src/shared` — HTTP client with refresh, session store, i18n (`uk` default, `en`), time helpers, UI helpers
 
 ## Conventions

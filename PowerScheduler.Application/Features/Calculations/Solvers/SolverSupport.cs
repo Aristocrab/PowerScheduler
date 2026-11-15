@@ -64,7 +64,7 @@ public static class SolverSupport
         return
         [
             $"In {shortSlots} slot(s) the required outage load of {requiredMw:0.##} MW could not be covered: "
-            + "all queues were already switched off."
+            + "no queue that may be switched off was left."
         ];
     }
 }

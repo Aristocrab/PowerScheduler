@@ -73,7 +73,7 @@ public sealed class DailyGenerationWorker : BackgroundService
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
             var generation = scope.ServiceProvider.GetRequiredService<IScheduleGenerationService>();
-            await generation.RequestAsync(null, cancellationToken);
+            await generation.RequestAutomaticAsync(null, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

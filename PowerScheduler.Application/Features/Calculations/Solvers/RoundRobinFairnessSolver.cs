@@ -25,6 +25,7 @@ public sealed class RoundRobinFairnessSolver : IScheduleSolver
         var ordered = SolverSupport.QueuesByPriority(problem);
         var regular = ordered.Where(q => !SolverSupport.IsCritical(q)).ToList();
         var critical = ordered.Where(SolverSupport.IsCritical).ToList();
+        var lastResort = problem.AllowCriticalCuts ? critical : new List<QueueDescriptor>();
         var required = problem.RequiredOutageLoadMw;
         var assignments = new List<OutageAssignment>();
         var shortSlots = 0;
@@ -45,7 +46,7 @@ public sealed class RoundRobinFairnessSolver : IScheduleSolver
                     assignments.Add(new OutageAssignment { QueueId = queue.QueueId, SlotIndex = slot.Index });
                 }
 
-                foreach (var queue in critical)
+                foreach (var queue in lastResort)
                 {
                     if (covered >= required)
                     {

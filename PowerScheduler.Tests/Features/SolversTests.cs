@@ -37,7 +37,8 @@ public sealed class SolversTests
         int slotCount,
         IReadOnlyList<QueueDescriptor> queues,
         decimal requiredMw = 0m,
-        IReadOnlyList<WeightedFactorScores>? factors = null) => new()
+        IReadOnlyList<WeightedFactorScores>? factors = null,
+        bool allowCriticalCuts = true) => new()
     {
         RegionId = Guid.NewGuid(),
         Period = new Interval(Start, Start + Duration.FromHours(slotCount)),
@@ -45,7 +46,8 @@ public sealed class SolversTests
         Queues = queues,
         Constraints = [],
         FactorScores = factors ?? [],
-        RequiredOutageLoadMw = requiredMw
+        RequiredOutageLoadMw = requiredMw,
+        AllowCriticalCuts = allowCriticalCuts
     };
 
     public static TheoryData<IScheduleSolver> Solvers() =>
@@ -243,5 +245,48 @@ public sealed class SolversTests
 
         var counts = queues.Select(q => solution.Assignments.Count(a => a.QueueId == q.QueueId)).ToList();
         counts.ShouldAllBe(count => count == 2);
+    }
+
+    [Fact]
+    public void Problem_AllowsCriticalCutsByDefault()
+    {
+        Problem(1, []).AllowCriticalCuts.ShouldBeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(Solvers))]
+    public async Task Solvers_NeverSwitchOffCriticalQueuesWhenThatIsNotAllowed(IScheduleSolver solver)
+    {
+        var critical = Queue(1, ConsumerPriority.Critical, 50m);
+        var small = Queue(2, ConsumerPriority.Low, 10m);
+        var problem = Problem(3, [critical, small], 40m, allowCriticalCuts: false);
+
+        var solution = await solver.SolveAsync(problem, CancellationToken.None);
+
+        solution.Assignments.ShouldNotContain(a => a.QueueId == critical.QueueId);
+        solution.Assignments.Count(a => a.QueueId == small.QueueId).ShouldBe(3);
+        solution.Warnings.Single().ShouldContain("3 slot(s)");
+    }
+
+    [Theory]
+    [MemberData(nameof(Solvers))]
+    public async Task Solvers_StillCoverTheLoadWithOrdinaryQueuesWhenCriticalCutsAreNotAllowed(IScheduleSolver solver)
+    {
+        var queues = new[]
+        {
+            Queue(1, ConsumerPriority.Critical, 50m),
+            Queue(2, ConsumerPriority.Low, 20m),
+            Queue(3, ConsumerPriority.Normal, 20m)
+        };
+        var problem = Problem(4, queues, 30m, allowCriticalCuts: false);
+
+        var solution = await solver.SolveAsync(problem, CancellationToken.None);
+
+        for (var slot = 0; slot < 4; slot++)
+        {
+            LoadInSlot(problem, solution, slot).ShouldBeGreaterThanOrEqualTo(30m);
+        }
+
+        solution.Warnings.ShouldBeEmpty();
     }
 }
