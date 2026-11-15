@@ -32,9 +32,9 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
     <Box pos="relative">
       <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img" aria-label={t('dashboard.regions')} style={{ width: '100%', height: 'auto' }}>
         <defs>
-          {/* hotspot: solid core + soft rings that fade outward */}
+          {/* hotspot: blue glow that fades outward (no white core) */}
           <radialGradient id={glowId}>
-            <stop offset="0%" stopColor="#dbeafe" stopOpacity="0.95" />
+            <stop offset="0%" stopColor={ACCENT} stopOpacity="0.95" />
             <stop offset="22%" stopColor={ACCENT} stopOpacity="0.9" />
             <stop offset="55%" stopColor={ACCENT} stopOpacity="0.28" />
             <stop offset="100%" stopColor={ACCENT} stopOpacity="0" />
@@ -89,7 +89,6 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
               <g key={code} opacity={0.55 + 0.45 * outageShare(entry.region)}>
                 <circle className="ps-pulse" cx={cx} cy={cy} r={radius * 2.1} fill={`url(#${glowId})`} />
                 <circle cx={cx} cy={cy} r={radius * 1.6} fill={`url(#${glowId})`} />
-                <circle cx={cx} cy={cy} r={radius * 0.38} fill="#dbeafe" />
               </g>
             )
           })}
