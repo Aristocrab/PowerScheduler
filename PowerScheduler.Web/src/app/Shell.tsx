@@ -36,7 +36,7 @@ export function Shell() {
       (location.pathname.startsWith('/schedules/') ? 'pageTitles.schedules' : null) ??
       (location.pathname.startsWith('/regions/') ? 'pageTitles.regions' : null) ??
       'pageTitles.dashboard'
-    document.title = t(key)
+    document.title = `${t(key)} / PowerScheduler`
   }, [location.pathname, t])
 
   return (
