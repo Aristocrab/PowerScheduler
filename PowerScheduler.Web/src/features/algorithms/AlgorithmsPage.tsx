@@ -1,6 +1,7 @@
 import { Alert, Radio, Stack, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { CreateWithAi } from '@/features/chat/CreateWithAi'
 import { PluginSource } from '@/features/plugins/PluginLink'
 import { api } from '@/shared/api/http'
 import type { Algorithm, PagedResult } from '@/shared/api/types'
@@ -87,6 +88,7 @@ export function AlgorithmsPage() {
           },
         ]}
       />
+      <CreateWithAi kind="solver" />
     </Stack>
   )
 }

@@ -2,6 +2,7 @@ import { Button, Group, Slider, Stack, Switch, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CreateWithAi } from '@/features/chat/CreateWithAi'
 import { PluginSource } from '@/features/plugins/PluginLink'
 import { api } from '@/shared/api/http'
 import type { Factor, PagedResult } from '@/shared/api/types'
@@ -47,6 +48,7 @@ export function FactorsPage() {
           },
         ]}
       />
+      <CreateWithAi kind="factor" />
     </>
   )
 }

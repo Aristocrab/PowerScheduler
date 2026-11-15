@@ -1,11 +1,12 @@
 import { ActionIcon, Button, Code, Group, Loader, Paper, Spoiler, Stack, Text, Textarea } from '@mantine/core'
 import { IconMessageChatbot, IconSend, IconX } from '@tabler/icons-react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '@/shared/api/http'
 import { useSession } from '@/shared/auth/session'
+import { useChatStore } from './chatStore'
 import { SimpleMarkdown } from './SimpleMarkdown'
+import { useChatAvailable } from './useChatAvailable'
 import { streamChat, type ChatStreamEvent, type ToolRequest, type WireMessage } from './stream'
 
 interface UserItem {
@@ -52,15 +53,12 @@ function toWire(items: Item[]): WireMessage[] {
 
 /** The floating chat button and its panel; it does not exist at all until the AI is configured. */
 export function ChatWidget() {
-  const status = useQuery({
-    queryKey: ['chat', 'status'],
-    queryFn: () => api.get<{ available: boolean }>('/api/Chat/status'),
-    staleTime: 60_000,
-  })
+  const available = useChatAvailable()
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const open = useChatStore((s) => s.open)
+  const setOpen = useChatStore((s) => s.setOpen)
 
-  if (!status.data?.available) return null
+  if (!available) return null
 
   return (
     <>
@@ -71,7 +69,7 @@ export function ChatWidget() {
         radius="xl"
         variant="filled"
         aria-label={open ? t('chat.close') : t('chat.open')}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(!open)}
       >
         {open ? <IconX size={26} /> : <IconMessageChatbot size={28} />}
       </ActionIcon>
@@ -84,13 +82,24 @@ function ChatPanel({ onClose }: { onClose: () => void }) {
   const role = useSession((s) => s.role)
   const client = useQueryClient()
   const [items, setItems] = useState<Item[]>([])
-  const [draft, setDraft] = useState('')
+  // the draft lives in the store so that a page can open the chat with a phrase already typed
+  const draft = useChatStore((s) => s.draft)
+  const setDraft = useChatStore((s) => s.setDraft)
+  const focusRequest = useChatStore((s) => s.focusRequest)
+  const input = useRef<HTMLTextAreaElement>(null)
   const [busy, setBusy] = useState(false)
   const nextId = useRef(1)
   const abort = useRef<AbortController | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => () => abort.current?.abort(), [])
+  // put the cursor at the end of whatever is typed, so the user can just continue the phrase
+  useEffect(() => {
+    const field = input.current
+    if (!field) return
+    field.focus()
+    field.setSelectionRange(field.value.length, field.value.length)
+  }, [focusRequest])
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
   }, [items])
@@ -210,6 +219,7 @@ function ChatPanel({ onClose }: { onClose: () => void }) {
         }}
       >
         <Textarea
+          ref={input}
           value={draft}
           onChange={(event) => setDraft(event.currentTarget.value)}
           onKeyDown={(event) => {

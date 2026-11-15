@@ -112,6 +112,16 @@ export const en: Translation = {
       'rate-limited': 'Too many messages. Wait a minute.',
       failed: 'The message could not be sent.',
     },
+    createWithAi: {
+      factor: 'Create a factor with the AI?',
+      solver: 'Create an algorithm with the AI?',
+      plugin: 'Create a plugin with the AI?',
+    },
+    createPhrase: {
+      factor: 'Create a factor ',
+      solver: 'Create an algorithm ',
+      plugin: 'Create a plugin ',
+    },
     args: {
       kind: 'Kind',
       nameUk: 'Name (Ukrainian)',

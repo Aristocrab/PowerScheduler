@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/shared/api/http'
 import type { PagedResult, Plugin } from '@/shared/api/types'
+import { CreateWithAi } from '@/features/chat/CreateWithAi'
 import { DataTable } from '@/shared/ui/DataTable'
 import { notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
@@ -121,6 +122,7 @@ export function PluginsPage() {
           },
         ]}
       />
+      <CreateWithAi kind="plugin" />
     </Stack>
   )
 }
