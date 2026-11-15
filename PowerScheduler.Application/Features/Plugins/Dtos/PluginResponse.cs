@@ -1,4 +1,5 @@
 using NodaTime;
+using PowerScheduler.Application.Common;
 
 namespace PowerScheduler.Application.Features.Plugins.Dtos;
 
@@ -8,7 +9,7 @@ public sealed class PluginResponse
 
     public required string FileName { get; init; }
 
-    public required string Name { get; init; }
+    public required LocalizedNameResponse Name { get; init; }
 
     public required string Version { get; init; }
 

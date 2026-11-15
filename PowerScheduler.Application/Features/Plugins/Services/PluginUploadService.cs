@@ -54,7 +54,7 @@ public sealed class PluginUploadService : IPluginUploadService
             var inspected = PluginLoader.Inspect(stagingPath);
             if (inspected.Error is not null)
             {
-                return Invalid($"The file is not a loadable .NET assembly: {inspected.Error}");
+                return Invalid($"The plugin was rejected: {inspected.Error}");
             }
 
             var factorKeys = inspected.Factors.Select(f => f.Key).ToList();

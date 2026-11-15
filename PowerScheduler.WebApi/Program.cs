@@ -17,6 +17,7 @@ using PowerScheduler.Application.Features.Settings.Interfaces;
 using PowerScheduler.Application.Features.Settings.Services;
 using PowerScheduler.Application.Features.Plugins;
 using PowerScheduler.Application.Features.Plugins.Services;
+using PowerScheduler.Application.Features.Regions.Services;
 using PowerScheduler.Application.Features.Users.Services;
 using PowerScheduler.WebApi.Infrastructure;
 using PowerScheduler.WebApi.Infrastructure.Auth;
@@ -106,6 +107,12 @@ await using (var scope = app.Services.CreateAsyncScope())
     app.Logger.LogInformation("Loaded {Count} plugin(s) from '{Folder}'", loadedPlugins, pluginsFolder);
 
     await scope.ServiceProvider.GetRequiredService<ISettingsService>().EnsureExistsAsync(CancellationToken.None);
+
+    var addedRegions = await scope.ServiceProvider.GetRequiredService<IRegionsService>().EnsureDefaultRegionsAsync(CancellationToken.None);
+    if (addedRegions > 0)
+    {
+        app.Logger.LogInformation("Added {Count} default region(s)", addedRegions);
+    }
 
     var factorsService = scope.ServiceProvider.GetRequiredService<IFactorsService>();
     var addedFactors = await factorsService.SyncRegisteredFactorsAsync(CancellationToken.None);

@@ -1,3 +1,4 @@
+using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Features.Plugins.Dtos;
 
 namespace PowerScheduler.Application.Features.Factors.Dtos;
@@ -8,7 +9,7 @@ public sealed class FactorResponse
 
     public required string Key { get; init; }
 
-    public required string DisplayName { get; init; }
+    public required LocalizedNameResponse Name { get; init; }
 
     public required FactorWeightResponse Weight { get; init; }
 

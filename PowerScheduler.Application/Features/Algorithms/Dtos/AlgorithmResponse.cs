@@ -1,3 +1,4 @@
+using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Features.Plugins.Dtos;
 
 namespace PowerScheduler.Application.Features.Algorithms.Dtos;
@@ -6,7 +7,7 @@ public sealed class AlgorithmResponse
 {
     public required string Key { get; init; }
 
-    public required string DisplayName { get; init; }
+    public required LocalizedNameResponse Name { get; init; }
 
     /// <summary>
     /// The plugin that provides the algorithm; null only if it is not tracked as a plugin.

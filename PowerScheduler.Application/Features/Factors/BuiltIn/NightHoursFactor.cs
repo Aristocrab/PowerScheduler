@@ -10,7 +10,13 @@ public sealed class NightHoursFactor : IScheduleFactor
 
     public string Key => FactorKey;
 
-    public string DisplayName => "Night hours";
+    public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
+    {
+        [PluginLanguages.Ukrainian] = "Нічні години",
+        [PluginLanguages.English] = "Night hours"
+    };
+
+    public IReadOnlyDictionary<string, string> DisplayNames => Names;
 
     public double DefaultWeight => 0.8;
 

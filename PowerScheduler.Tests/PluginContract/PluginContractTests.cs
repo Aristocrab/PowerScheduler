@@ -6,6 +6,12 @@ namespace PowerScheduler.Tests.PluginContract;
 
 public sealed class PluginContractTests
 {
+    private static Dictionary<string, string> Names(string name) => new()
+    {
+        [PluginLanguages.Ukrainian] = name,
+        [PluginLanguages.English] = name
+    };
+
     [Theory]
     [InlineData("weather", true)]
     [InlineData("round-robin-fairness", true)]
@@ -94,7 +100,7 @@ public sealed class PluginContractTests
     {
         public string Key => "constant";
 
-        public string DisplayName => "Constant";
+        public IReadOnlyDictionary<string, string> DisplayNames { get; } = Names("Constant");
 
         public double DefaultWeight => 1.0;
 
@@ -110,7 +116,7 @@ public sealed class PluginContractTests
     {
         public string Key => "first-slot";
 
-        public string DisplayName => "First slot";
+        public IReadOnlyDictionary<string, string> DisplayNames { get; } = Names("First slot");
 
         public Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken) =>
             Task.FromResult(new SchedulingSolution

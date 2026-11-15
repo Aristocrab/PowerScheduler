@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Plugins.Dtos;
 
@@ -34,7 +35,7 @@ public static class PluginReferences
             result.TryAdd(key, new PluginRefResponse
             {
                 Id = plugin.Id,
-                Name = plugin.Name,
+                Name = new LocalizedNameResponse { Uk = plugin.Name.Uk, En = plugin.Name.En },
                 IsBuiltIn = plugin.IsBuiltIn,
                 Enabled = plugin.Enabled
             });

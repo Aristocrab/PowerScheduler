@@ -1,5 +1,6 @@
 using PowerScheduler.Application.Features.Calculations.Solvers;
 using PowerScheduler.Application.Features.Factors.BuiltIn;
+using PowerScheduler.Domain.Entities.Shared;
 
 namespace PowerScheduler.Application.Features.Plugins;
 
@@ -11,18 +12,18 @@ public static class BuiltInPluginCatalog
 {
     public static IReadOnlyList<BuiltInPluginDescriptor> All { get; } =
     [
-        new BuiltInPluginDescriptor(WeatherFactor.FactorKey, "Weather", [WeatherFactor.FactorKey], []),
-        new BuiltInPluginDescriptor(PublicHolidaysFactor.FactorKey, "Public holidays", [PublicHolidaysFactor.FactorKey], []),
-        new BuiltInPluginDescriptor(DayTypeFactor.FactorKey, "Day type", [DayTypeFactor.FactorKey], []),
-        new BuiltInPluginDescriptor(NightHoursFactor.FactorKey, "Night hours", [NightHoursFactor.FactorKey], []),
+        new BuiltInPluginDescriptor(WeatherFactor.FactorKey, WeatherFactor.Names, [WeatherFactor.FactorKey], []),
+        new BuiltInPluginDescriptor(PublicHolidaysFactor.FactorKey, PublicHolidaysFactor.Names, [PublicHolidaysFactor.FactorKey], []),
+        new BuiltInPluginDescriptor(DayTypeFactor.FactorKey, DayTypeFactor.Names, [DayTypeFactor.FactorKey], []),
+        new BuiltInPluginDescriptor(NightHoursFactor.FactorKey, NightHoursFactor.Names, [NightHoursFactor.FactorKey], []),
         new BuiltInPluginDescriptor(
             RoundRobinFairnessSolver.SolverKey,
-            "Round-robin fairness",
+            RoundRobinFairnessSolver.Names,
             [],
             [RoundRobinFairnessSolver.SolverKey]),
         new BuiltInPluginDescriptor(
             WeightedGreedySolver.SolverKey,
-            "Weighted greedy",
+            WeightedGreedySolver.Names,
             [],
             [WeightedGreedySolver.SolverKey])
     ];
@@ -30,17 +31,21 @@ public static class BuiltInPluginCatalog
 
 public sealed class BuiltInPluginDescriptor
 {
-    public BuiltInPluginDescriptor(string key, string name, string[] factorKeys, string[] solverKeys)
+    public BuiltInPluginDescriptor(
+        string key,
+        IReadOnlyDictionary<string, string> names,
+        string[] factorKeys,
+        string[] solverKeys)
     {
         Key = key;
-        Name = name;
+        Name = LocalizedNames.FromComponent(names, $"Built-in plugin '{key}'");
         FactorKeys = factorKeys;
         SolverKeys = solverKeys;
     }
 
     public string Key { get; }
 
-    public string Name { get; }
+    public LocalizedName Name { get; }
 
     public string[] FactorKeys { get; }
 

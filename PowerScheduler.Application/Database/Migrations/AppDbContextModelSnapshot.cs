@@ -75,11 +75,6 @@ namespace PowerScheduler.Application.Database.Migrations
                     b.Property<Instant>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("DisplayName")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -185,11 +180,6 @@ namespace PowerScheduler.Application.Database.Migrations
 
                     b.Property<bool>("Loaded")
                         .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
 
                     b.PrimitiveCollection<string[]>("SolverKeys")
                         .IsRequired()
@@ -502,6 +492,37 @@ namespace PowerScheduler.Application.Database.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.Factor", b =>
+                {
+                    b.OwnsOne("PowerScheduler.Domain.Entities.Shared.LocalizedName", "Name", b1 =>
+                        {
+                            b1.Property<Guid>("FactorId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("NameEn");
+
+                            b1.Property<string>("Uk")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("NameUk");
+
+                            b1.HasKey("FactorId");
+
+                            b1.ToTable("factors");
+
+                            b1.WithOwner()
+                                .HasForeignKey("FactorId");
+                        });
+
+                    b.Navigation("Name")
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PowerScheduler.Domain.Entities.FactorWeight", b =>
                 {
                     b.HasOne("PowerScheduler.Domain.Entities.Factor", null)
@@ -517,6 +538,37 @@ namespace PowerScheduler.Application.Database.Migrations
                         .WithMany("GridSectors")
                         .HasForeignKey("RegionId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.Plugin", b =>
+                {
+                    b.OwnsOne("PowerScheduler.Domain.Entities.Shared.LocalizedName", "Name", b1 =>
+                        {
+                            b1.Property<Guid>("PluginId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("NameEn");
+
+                            b1.Property<string>("Uk")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("NameUk");
+
+                            b1.HasKey("PluginId");
+
+                            b1.ToTable("plugins");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PluginId");
+                        });
+
+                    b.Navigation("Name")
                         .IsRequired();
                 });
 

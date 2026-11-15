@@ -13,11 +13,11 @@ public sealed partial class Factor : Entity
 
     public string Key { get; private set; } = string.Empty;
 
-    public string DisplayName { get; private set; } = string.Empty;
+    public LocalizedName Name { get; private set; } = null!;
 
     public FactorWeight Weight { get; private set; } = null!;
 
-    public static Factor Create(string key, string displayName, double defaultWeight)
+    public static Factor Create(string key, LocalizedName name, double defaultWeight)
     {
         if (string.IsNullOrEmpty(key) || key.Length > KeyMaxLength || !KeyPattern().IsMatch(key))
         {
@@ -25,19 +25,14 @@ public sealed partial class Factor : Entity
         }
 
         var factor = new Factor { Key = key };
-        factor.Rename(displayName);
+        factor.Rename(name);
         factor.Weight = FactorWeight.Create(factor.Id, defaultWeight);
         return factor;
     }
 
-    public void Rename(string displayName)
+    public void Rename(LocalizedName name)
     {
-        if (string.IsNullOrWhiteSpace(displayName))
-        {
-            throw new DomainException("Factor display name is required.");
-        }
-
-        DisplayName = displayName.Trim();
+        Name = name ?? throw new DomainException("Factor name is required.");
     }
 
     public void ChangeWeight(double value)

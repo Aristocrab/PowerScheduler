@@ -3,8 +3,8 @@ using PowerScheduler.Application.Features.ConsumerQueues.Dtos;
 using PowerScheduler.Application.Features.ConsumerQueues.Validators;
 using PowerScheduler.Application.Features.GridSectors.Dtos;
 using PowerScheduler.Application.Features.GridSectors.Validators;
+using PowerScheduler.Application.Features.Regions;
 using PowerScheduler.Application.Features.Regions.Dtos;
-using PowerScheduler.Application.Features.Regions.Validators;
 using PowerScheduler.Domain.Entities;
 using PowerScheduler.Domain.Enums;
 using Shouldly;
@@ -42,17 +42,39 @@ public sealed class RegionsSliceTests
         response.Priority.ShouldBe(ConsumerPriority.Critical);
     }
 
-    [Theory]
-    [InlineData("Kyiv", "KYIV", true)]
-    [InlineData("", "KYIV", false)]
-    [InlineData("Kyiv", "", false)]
-    [InlineData("Kyiv", "bad code", false)]
-    public void RegionValidators_CheckNameAndCode(string name, string code, bool valid)
+    [Fact]
+    public void DefaultRegions_AreTheTwentySevenFixedOnes()
     {
-        new CreateRegionRequestValidator()
-            .Validate(new CreateRegionRequest { Name = name, Code = code }).IsValid.ShouldBe(valid);
-        new UpdateRegionRequestValidator()
-            .Validate(new UpdateRegionRequest { Name = name, Code = code }).IsValid.ShouldBe(valid);
+        var all = DefaultRegionCatalog.All;
+
+        all.Count.ShouldBe(27);
+        all.Select(r => Region.NormalizeCode(r.Code)).Distinct().Count().ShouldBe(27);
+        all.Select(r => r.Name).Distinct().Count().ShouldBe(27);
+        all.ShouldAllBe(r => r.Code.StartsWith("UA-", StringComparison.Ordinal) && r.Code.Length == 5);
+    }
+
+    [Theory]
+    [InlineData("UA-32", "Київська область")]
+    [InlineData("UA-30", "м. Київ")]
+    [InlineData("UA-40", "м. Севастополь")]
+    [InlineData("UA-43", "Автономна Республіка Крим")]
+    public void DefaultRegions_IncludeTheSpecialOnesWithUkrainianNames(string code, string name)
+    {
+        DefaultRegionCatalog.All.Single(r => r.Code == code).Name.ShouldBe(name);
+    }
+
+    [Fact]
+    public void DefaultRegions_CanBeCreatedAsRegionsWithoutCapacity()
+    {
+        foreach (var region in DefaultRegionCatalog.All)
+        {
+            var created = Region.Create(region.Name, region.Code);
+
+            created.Code.ShouldBe(region.Code.ToLowerInvariant());
+            created.CapacityMw.ShouldBeNull();
+            created.GridSectors.ShouldBeEmpty();
+            created.ConsumerQueues.ShouldBeEmpty();
+        }
     }
 
     [Theory]

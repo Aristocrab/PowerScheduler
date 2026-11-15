@@ -1,4 +1,5 @@
 using System.Reflection;
+using PowerScheduler.Domain.Entities.Shared;
 using PowerScheduler.PluginContract;
 
 namespace PowerScheduler.Application.Features.Plugins.Loading;
@@ -53,6 +54,7 @@ public static class PluginLoader
             }
 
             var assemblyName = assembly.GetName();
+            var pluginName = LocalizedNames.FromAttribute(assembly.GetCustomAttribute<PluginDisplayNameAttribute>());
             var warnings = new List<string>();
 
             var factors = new List<IScheduleFactor>();
@@ -93,10 +95,21 @@ public static class PluginLoader
                 }
             }
 
+            // Every name must exist in every supported language, or the plugin is rejected as a whole.
+            foreach (var factor in factors)
+            {
+                LocalizedNames.FromComponent(factor.DisplayNames, $"Factor '{factor.Key}'");
+            }
+
+            foreach (var solver in solvers)
+            {
+                LocalizedNames.FromComponent(solver.DisplayNames, $"Solver '{solver.Key}'");
+            }
+
             return new LoadedPlugin
             {
                 FileName = fileName,
-                Name = assemblyName.Name ?? fallbackName,
+                Name = pluginName,
                 Version = assemblyName.Version?.ToString() ?? "unknown",
                 Factors = factors,
                 Solvers = solvers,
@@ -108,7 +121,7 @@ public static class PluginLoader
             return new LoadedPlugin
             {
                 FileName = fileName,
-                Name = fallbackName,
+                Name = LocalizedName.Create(fallbackName, fallbackName),
                 Version = "unknown",
                 Error = ex.GetBaseException().Message
             };

@@ -12,7 +12,13 @@ public sealed class RoundRobinFairnessSolver : IScheduleSolver
 
     public string Key => SolverKey;
 
-    public string DisplayName => "Round-robin fairness";
+    public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
+    {
+        [PluginLanguages.Ukrainian] = "Round-robin fairness",
+        [PluginLanguages.English] = "Round-robin fairness"
+    };
+
+    public IReadOnlyDictionary<string, string> DisplayNames => Names;
 
     public Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken)
     {

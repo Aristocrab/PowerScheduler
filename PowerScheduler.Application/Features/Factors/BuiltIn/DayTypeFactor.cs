@@ -9,7 +9,13 @@ public sealed class DayTypeFactor : IScheduleFactor
 
     public string Key => FactorKey;
 
-    public string DisplayName => "Day type";
+    public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
+    {
+        [PluginLanguages.Ukrainian] = "Тип дня",
+        [PluginLanguages.English] = "Day type"
+    };
+
+    public IReadOnlyDictionary<string, string> DisplayNames => Names;
 
     public double DefaultWeight => 0.5;
 

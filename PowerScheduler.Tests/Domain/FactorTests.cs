@@ -7,13 +7,16 @@ namespace PowerScheduler.Tests.Domain;
 
 public sealed class FactorTests
 {
+    private static readonly LocalizedName Weather = LocalizedName.Create("Погода", "Weather");
+
     [Fact]
     public void Create_SetsDefaultWeightAndEnables()
     {
-        var factor = Factor.Create("night-hours", " Night hours ", 0.8);
+        var factor = Factor.Create("night-hours", LocalizedName.Create(" Нічні години ", " Night hours "), 0.8);
 
         factor.Key.ShouldBe("night-hours");
-        factor.DisplayName.ShouldBe("Night hours");
+        factor.Name.Uk.ShouldBe("Нічні години");
+        factor.Name.En.ShouldBe("Night hours");
         factor.Weight.Value.ShouldBe(0.8);
         factor.Weight.Enabled.ShouldBeTrue();
         factor.Weight.FactorId.ShouldBe(factor.Id);
@@ -26,13 +29,13 @@ public sealed class FactorTests
     [InlineData("-weather")]
     public void Create_WithInvalidKey_Throws(string key)
     {
-        Should.Throw<DomainException>(() => Factor.Create(key, "Name", 0.5));
+        Should.Throw<DomainException>(() => Factor.Create(key, Weather, 0.5));
     }
 
     [Fact]
     public void Create_WithBlankName_Throws()
     {
-        Should.Throw<DomainException>(() => Factor.Create("weather", " ", 0.5));
+        Should.Throw<DomainException>(() => Factor.Create("weather", LocalizedName.Create(" ", " "), 0.5));
     }
 
     [Theory]
@@ -41,13 +44,13 @@ public sealed class FactorTests
     [InlineData(double.NaN)]
     public void Create_WithWeightOutOfRange_Throws(double weight)
     {
-        Should.Throw<DomainException>(() => Factor.Create("weather", "Weather", weight));
+        Should.Throw<DomainException>(() => Factor.Create("weather", Weather, weight));
     }
 
     [Fact]
     public void ChangeWeight_UpdatesValue_AndRejectsInvalid()
     {
-        var factor = Factor.Create("weather", "Weather", 0.5);
+        var factor = Factor.Create("weather", Weather, 0.5);
 
         factor.ChangeWeight(0.9);
         factor.Weight.Value.ShouldBe(0.9);
@@ -59,7 +62,7 @@ public sealed class FactorTests
     [Fact]
     public void DisableAndEnable_TogglesFlag()
     {
-        var factor = Factor.Create("weather", "Weather", 0.5);
+        var factor = Factor.Create("weather", Weather, 0.5);
 
         factor.Disable();
         factor.Weight.Enabled.ShouldBeFalse();

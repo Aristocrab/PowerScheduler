@@ -89,9 +89,9 @@ public sealed class ApiConventionTests
     }
 
     [Fact]
-    public void SchedulesAndCalculations_AreReadOnly()
+    public void SchedulesCalculationsAndRegions_AreReadOnly()
     {
-        foreach (var controller in new[] { typeof(SchedulesController), typeof(CalculationsController) })
+        foreach (var controller in new[] { typeof(SchedulesController), typeof(CalculationsController), typeof(RegionsController) })
         {
             Actions(controller).Where(IsWrite).ShouldBeEmpty(controller.Name);
         }

@@ -227,7 +227,7 @@ public sealed class FactorsSliceTests
     [Fact]
     public void Factor_AdaptsToResponseWithWeight()
     {
-        var factor = Factor.Create("weather", "Weather", 0.4);
+        var factor = Factor.Create("weather", PowerScheduler.Domain.Entities.Shared.LocalizedName.Create("Погода", "Weather"), 0.4);
 
         var response = factor.Adapt<FactorResponse>();
 

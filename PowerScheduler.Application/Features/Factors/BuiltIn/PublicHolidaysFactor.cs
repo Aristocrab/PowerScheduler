@@ -12,7 +12,13 @@ public sealed class PublicHolidaysFactor : IScheduleFactor
 
     public string Key => FactorKey;
 
-    public string DisplayName => "Public holidays";
+    public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
+    {
+        [PluginLanguages.Ukrainian] = "Державні свята",
+        [PluginLanguages.English] = "Public holidays"
+    };
+
+    public IReadOnlyDictionary<string, string> DisplayNames => Names;
 
     public double DefaultWeight => 0.6;
 

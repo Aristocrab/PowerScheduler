@@ -25,7 +25,13 @@ public sealed class WeatherFactor : IScheduleFactor
 
     public string Key => FactorKey;
 
-    public string DisplayName => "Weather";
+    public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
+    {
+        [PluginLanguages.Ukrainian] = "Погода",
+        [PluginLanguages.English] = "Weather"
+    };
+
+    public IReadOnlyDictionary<string, string> DisplayNames => Names;
 
     public double DefaultWeight => 0.4;
 

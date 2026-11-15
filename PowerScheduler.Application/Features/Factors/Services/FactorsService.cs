@@ -111,16 +111,29 @@ public sealed class FactorsService : IFactorsService
             throw new InvalidOperationException($"Factor key '{duplicate.Key}' is registered more than once.");
         }
 
-        var existingKeys = await _db.Factors.Select(f => f.Key).ToListAsync(cancellationToken);
+        var existing = await _db.Factors.ToListAsync(cancellationToken);
         var added = 0;
+        var changed = false;
 
-        foreach (var factor in registered.Where(f => !existingKeys.Contains(f.Key)))
+        foreach (var factor in registered)
         {
-            _db.Factors.Add(Factor.Create(factor.Key, factor.DisplayName, factor.DefaultWeight));
-            added++;
+            var name = LocalizedNames.FromComponent(factor.DisplayNames, $"Factor '{factor.Key}'");
+            var current = existing.FirstOrDefault(f => f.Key == factor.Key);
+            if (current is null)
+            {
+                _db.Factors.Add(Factor.Create(factor.Key, name, factor.DefaultWeight));
+                added++;
+                changed = true;
+            }
+            else if (!current.Name.Equals(name))
+            {
+                // The plugin owns its names: keep the stored ones in step with what it declares now.
+                current.Rename(name);
+                changed = true;
+            }
         }
 
-        if (added > 0)
+        if (changed)
         {
             await _db.SaveChangesAsync(cancellationToken);
         }

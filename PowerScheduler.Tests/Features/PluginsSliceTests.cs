@@ -8,6 +8,7 @@ using PowerScheduler.Application.Features.Plugins;
 using PowerScheduler.Application.Features.Plugins.Dtos;
 using PowerScheduler.Application.Features.Plugins.Interfaces;
 using PowerScheduler.Application.Features.Plugins.Loading;
+using PowerScheduler.Domain.Entities.Shared;
 using PowerScheduler.PluginContract;
 using Shouldly;
 
@@ -38,6 +39,12 @@ public sealed class PluginsSliceTests : IDisposable
         }
     }
 
+    private static Dictionary<string, string> Names(string name) => new()
+    {
+        [PluginLanguages.Ukrainian] = name,
+        [PluginLanguages.English] = name
+    };
+
     private sealed class StubFactor : IScheduleFactor
     {
         public StubFactor(string key)
@@ -47,7 +54,7 @@ public sealed class PluginsSliceTests : IDisposable
 
         public string Key { get; }
 
-        public string DisplayName => Key;
+        public IReadOnlyDictionary<string, string> DisplayNames => Names(Key);
 
         public double DefaultWeight => 0.5;
 
@@ -64,7 +71,7 @@ public sealed class PluginsSliceTests : IDisposable
 
         public string Key { get; }
 
-        public string DisplayName => Key;
+        public IReadOnlyDictionary<string, string> DisplayNames => Names(Key);
 
         public Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken) =>
             Task.FromResult(new SchedulingSolution { Assignments = [] });
@@ -76,7 +83,7 @@ public sealed class PluginsSliceTests : IDisposable
         IReadOnlyList<IScheduleSolver>? solvers = null) => new()
     {
         FileName = file,
-        Name = Path.GetFileNameWithoutExtension(file),
+        Name = LocalizedName.Create(Path.GetFileNameWithoutExtension(file), Path.GetFileNameWithoutExtension(file)),
         Version = "1.0.0.0",
         Factors = factors ?? [],
         Solvers = solvers ?? []
@@ -103,7 +110,7 @@ public sealed class PluginsSliceTests : IDisposable
         var plugin = PluginLoader.LoadFolder(_folder).Single();
 
         plugin.FileName.ShouldBe("broken.dll");
-        plugin.Name.ShouldBe("broken");
+        plugin.Name.En.ShouldBe("broken");
         plugin.Error.ShouldNotBeNullOrWhiteSpace();
         plugin.Factors.ShouldBeEmpty();
         plugin.Solvers.ShouldBeEmpty();
@@ -117,7 +124,8 @@ public sealed class PluginsSliceTests : IDisposable
         var plugin = PluginLoader.LoadFolder(_folder).Single();
 
         plugin.Error.ShouldBeNull();
-        plugin.Name.ShouldBe("PowerScheduler.Application");
+        plugin.Name.En.ShouldBe("PowerScheduler (built-in)");
+        plugin.Name.Uk.ShouldBe("PowerScheduler (вбудовані)");
         plugin.Factors.Select(f => f.Key).ShouldContain(NightHoursFactor.FactorKey);
         plugin.Solvers.Select(s => s.Key).ShouldContain("weighted-greedy");
         plugin.Warnings.ShouldContain(w => w.Contains("parameterless constructor"));
@@ -243,7 +251,7 @@ public sealed class PluginsSliceTests : IDisposable
         var services = new ServiceCollection();
         services.AddPlugins(
         [
-            new LoadedPlugin { FileName = "bad.dll", Name = "bad", Version = "unknown", Error = "BadImageFormat" }
+            new LoadedPlugin { FileName = "bad.dll", Name = LocalizedName.Create("bad", "bad"), Version = "unknown", Error = "BadImageFormat" }
         ]);
 
         using var provider = services.BuildServiceProvider();
@@ -286,7 +294,7 @@ public sealed class PluginsSliceTests : IDisposable
     {
         public string Key => "x";
 
-        public string DisplayName => "x";
+        public IReadOnlyDictionary<string, string> DisplayNames => Names("x");
 
         public Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken) =>
             Task.FromResult(new SchedulingSolution { Assignments = [] });
@@ -295,7 +303,7 @@ public sealed class PluginsSliceTests : IDisposable
     [Fact]
     public void Plugin_AdaptsToResponse()
     {
-        var plugin = PowerScheduler.Domain.Entities.Plugin.Create("acme.dll", "Acme", "1.0.0.0", ["f"], ["s"]);
+        var plugin = PowerScheduler.Domain.Entities.Plugin.Create("acme.dll", LocalizedName.Create("Акме", "Acme"), "1.0.0.0", ["f"], ["s"]);
 
         var response = plugin.Adapt<PluginResponse>();
 

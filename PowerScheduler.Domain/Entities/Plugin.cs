@@ -15,7 +15,7 @@ public sealed class Plugin : Entity
 
     public string FileName { get; private set; } = string.Empty;
 
-    public string Name { get; private set; } = string.Empty;
+    public LocalizedName Name { get; private set; } = null!;
 
     public string Version { get; private set; } = string.Empty;
 
@@ -38,7 +38,7 @@ public sealed class Plugin : Entity
 
     public static Plugin CreateBuiltIn(
         string key,
-        string name,
+        LocalizedName name,
         string version,
         IEnumerable<string> factorKeys,
         IEnumerable<string> solverKeys)
@@ -55,7 +55,7 @@ public sealed class Plugin : Entity
 
     public static Plugin Create(
         string fileName,
-        string name,
+        LocalizedName name,
         string version,
         IEnumerable<string> factorKeys,
         IEnumerable<string> solverKeys)
@@ -70,14 +70,9 @@ public sealed class Plugin : Entity
         return plugin;
     }
 
-    public void Refresh(string name, string version, IEnumerable<string> factorKeys, IEnumerable<string> solverKeys)
+    public void Refresh(LocalizedName name, string version, IEnumerable<string> factorKeys, IEnumerable<string> solverKeys)
     {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            throw new DomainException("Plugin name is required.");
-        }
-
-        Name = Truncate(name.Trim(), NameMaxLength);
+        Name = name ?? throw new DomainException("Plugin name is required.");
         Version = Truncate(string.IsNullOrWhiteSpace(version) ? "unknown" : version.Trim(), VersionMaxLength);
         FactorKeys = Normalize(factorKeys);
         SolverKeys = Normalize(solverKeys);

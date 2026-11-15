@@ -17,7 +17,13 @@ public sealed class WeightedGreedySolver : IScheduleSolver
 
     public string Key => SolverKey;
 
-    public string DisplayName => "Weighted greedy";
+    public static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
+    {
+        [PluginLanguages.Ukrainian] = "Зважений жадібний алгоритм",
+        [PluginLanguages.English] = "Weighted greedy"
+    };
+
+    public IReadOnlyDictionary<string, string> DisplayNames => Names;
 
     public Task<SchedulingSolution> SolveAsync(SchedulingProblem problem, CancellationToken cancellationToken)
     {

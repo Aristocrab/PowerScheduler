@@ -11,7 +11,7 @@ public sealed class BuiltInPluginTests
     [Fact]
     public void CreateBuiltIn_IsEnabledLoadedAndHasNoFile()
     {
-        var plugin = Plugin.CreateBuiltIn("weather", "Weather", "1.0.0", ["weather"], []);
+        var plugin = Plugin.CreateBuiltIn("weather", LocalizedName.Create("Погода", "Weather"), "1.0.0", ["weather"], []);
 
         plugin.IsBuiltIn.ShouldBeTrue();
         plugin.Enabled.ShouldBeTrue();
@@ -24,14 +24,14 @@ public sealed class BuiltInPluginTests
     [Fact]
     public void CreateBuiltIn_RequiresAKeyAndAName()
     {
-        Should.Throw<DomainException>(() => Plugin.CreateBuiltIn(" ", "Weather", "1.0.0", [], []));
-        Should.Throw<DomainException>(() => Plugin.CreateBuiltIn("weather", " ", "1.0.0", [], []));
+        Should.Throw<DomainException>(() => Plugin.CreateBuiltIn(" ", LocalizedName.Create("Погода", "Weather"), "1.0.0", [], []));
+        Should.Throw<DomainException>(() => Plugin.CreateBuiltIn("weather", LocalizedName.Create(" ", "Weather"), "1.0.0", [], []));
     }
 
     [Fact]
     public void BuiltInPlugin_CanBeSwitchedOffAndOn()
     {
-        var plugin = Plugin.CreateBuiltIn("weighted-greedy", "Weighted greedy", "1.0.0", [], ["weighted-greedy"]);
+        var plugin = Plugin.CreateBuiltIn("weighted-greedy", LocalizedName.Create("Зважений жадібний алгоритм", "Weighted greedy"), "1.0.0", [], ["weighted-greedy"]);
 
         plugin.Disable();
         plugin.Enabled.ShouldBeFalse();
@@ -43,7 +43,7 @@ public sealed class BuiltInPluginTests
     [Fact]
     public void ExternalPlugin_IsNotBuiltIn()
     {
-        Plugin.Create("demo.dll", "Demo", "1.0", [], []).IsBuiltIn.ShouldBeFalse();
+        Plugin.Create("demo.dll", LocalizedName.Create("Демо", "Demo"), "1.0", [], []).IsBuiltIn.ShouldBeFalse();
     }
 
     [Fact]

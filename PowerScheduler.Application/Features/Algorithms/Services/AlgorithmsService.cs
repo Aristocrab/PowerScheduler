@@ -1,4 +1,5 @@
 using PowerScheduler.Application.Common;
+using PowerScheduler.Domain.Entities.Shared;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Algorithms.Dtos;
 using PowerScheduler.Application.Features.Generation.Services;
@@ -70,6 +71,8 @@ public sealed class AlgorithmsService : IAlgorithmsService
         return (await BuildAllAsync(cancellationToken)).First(a => a.Key == request.Key);
     }
 
+    private static LocalizedNameResponse ToResponse(LocalizedName name) => new() { Uk = name.Uk, En = name.En };
+
     private async Task<List<AlgorithmResponse>> BuildAllAsync(CancellationToken cancellationToken)
     {
         var plugins = await PluginReferences.BySolverKeyAsync(_db, cancellationToken);
@@ -85,7 +88,7 @@ public sealed class AlgorithmsService : IAlgorithmsService
                 return new AlgorithmResponse
                 {
                     Key = s.Key,
-                    DisplayName = s.DisplayName,
+                    Name = ToResponse(LocalizedNames.FromComponent(s.DisplayNames, $"Solver '{s.Key}'")),
                     Plugin = plugin,
                     Available = plugin?.Enabled ?? true,
                     IsActive = s.Key == settings.ActiveSolverKey
