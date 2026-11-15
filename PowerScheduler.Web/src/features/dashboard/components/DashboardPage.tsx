@@ -32,7 +32,15 @@ export function DashboardPage() {
         <Grid.Col span={{ base: 12, lg: 8 }}>
           <Card withBorder p="sm">
             <QueryState query={regions}>
-              {(items) => <MapSection items={items} selectedId={selectedId} onSelect={select} />}
+              {(items) =>
+                items.length === 0 ? (
+                  <Text c="dimmed" ta="center" py="xl">
+                    {t('dashboard.noRegions')}
+                  </Text>
+                ) : (
+                  <MapSection items={items} selectedId={selectedId} onSelect={select} />
+                )
+              }
             </QueryState>
           </Card>
         </Grid.Col>

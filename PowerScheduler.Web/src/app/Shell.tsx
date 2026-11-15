@@ -1,4 +1,5 @@
 import { AppShell, NavLink, Tooltip } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useSession } from '@/shared/auth/session'
@@ -12,7 +13,9 @@ const COLLAPSED = 64
 export function Shell() {
   const { t } = useTranslation()
   const role = useSession((s) => s.role)
-  const collapsed = useUiState((s) => s.sidebarCollapsed)
+  // Below ~992px the sidebar is always the icon rail so the content keeps its width.
+  const narrow = useMediaQuery('(max-width: 62em)')
+  const collapsed = useUiState((s) => s.sidebarCollapsed) || narrow
   const location = useLocation()
   const navigate = useNavigate()
 

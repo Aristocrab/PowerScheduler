@@ -1,0 +1,51 @@
+# PowerScheduler.Web
+
+React operations console for PowerScheduler: a Ukraine outage map for everyone, and management pages for
+moderators and admins.
+
+## Run
+
+Start the whole system through Aspire from the repository root; it builds the API, Postgres and this app,
+and proxies `/api` to the WebApi (the backend has no CORS):
+
+```
+aspire start
+aspire describe     # shows the frontend and Scalar URLs
+```
+
+In Development the seeded admin is `admin` / `Admin12345!`. The dev database starts empty: create regions
+with ISO 3166-2:UA codes (for example `UA-32`) under Regions to see them on the map.
+
+## Checks
+
+There are no frontend tests by decision. The gate is:
+
+```
+pnpm typecheck && pnpm lint && pnpm build
+```
+
+## Layout
+
+- `src/app` — providers, router, shell, top bar, route guard, error pages
+- `src/features/<feature>` — `api` hooks and components per feature (dashboard, schedules, calculations,
+  factors, holidays, regions, plugins, users, auth)
+- `src/shared` — HTTP client with refresh, session store, i18n (`uk` default, `en`), time helpers, UI helpers
+
+## Conventions
+
+- Server state lives only in React Query. Zustand holds the auth session and sidebar state.
+- The access token stays in memory; the refresh token is in localStorage. A 401 triggers one refresh and a retry.
+- All times are shown in `Europe/Kyiv`. NodaTime wire strings are parsed only in `src/shared/time`.
+  Durations travel as `H:mm:ss` (hours may exceed 24).
+- Wire types are written by hand in `src/shared/api/types.ts`: enums are strings on the wire.
+- Map shapes are bundled in `src/features/dashboard/data/ukraine.topo.json` and joined to regions on
+  `Region.Code`. Regions without a shape are listed under the map instead of drawn.
+- Add every user-facing string to both `src/shared/i18n/uk.ts` and `en.ts`; the `en` object is typed against `uk`.
+
+## Access
+
+| Role | Sees |
+| :--- | :--- |
+| Anonymous | Dashboard (read-only map) |
+| Moderator | + Schedules, Calculations, Factors, Holidays |
+| Admin | + Regions, Plugins, Users |

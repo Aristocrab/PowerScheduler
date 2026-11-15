@@ -77,6 +77,7 @@ export const en: Translation = {
     share: 'Share of queues without power',
     legend: 'Share of queues without power',
     noData: 'No data',
+    noRegions: 'No regions yet. An administrator can add them under Regions.',
     unmatched: 'Regions without a map shape',
     drawer: {
       sectors: 'Sectors',
@@ -87,6 +88,14 @@ export const en: Translation = {
       nextOutage: 'next {{time}}',
       noOutage: 'no outages',
     },
+  },
+  errors: {
+    goHome: 'Back to dashboard',
+    forbiddenTitle: 'Access denied',
+    notFoundTitle: 'Page not found',
+    notFound: 'This page does not exist or has been moved.',
+    unexpectedTitle: 'Something went wrong',
+    unexpected: 'An unexpected error occurred. Try reloading the page.',
   },
   priority: { Low: 'Low', Normal: 'Normal', High: 'High', Critical: 'Critical' },
   regions: {

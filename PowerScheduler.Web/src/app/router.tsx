@@ -10,12 +10,14 @@ import { RegionsPage } from '@/features/regions/components/RegionsPage'
 import { ScheduleDetailPage } from '@/features/schedules/components/ScheduleDetailPage'
 import { SchedulesPage } from '@/features/schedules/components/SchedulesPage'
 import { UsersPage } from '@/features/users/UsersPage'
+import { NotFoundPage, RouteErrorPage } from './ErrorPages'
 import { RequireAccess } from './RequireAccess'
 import { Shell } from './Shell'
 
 export const router = createBrowserRouter([
   {
     element: <Shell />,
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'login', element: <LoginPage /> },
@@ -38,6 +40,7 @@ export const router = createBrowserRouter([
           { path: 'users', element: <UsersPage /> },
         ],
       },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ])

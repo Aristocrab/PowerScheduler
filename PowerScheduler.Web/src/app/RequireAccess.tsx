@@ -1,12 +1,11 @@
-import { Alert, Center, Loader } from '@mantine/core'
-import { useTranslation } from 'react-i18next'
+import { Center, Loader } from '@mantine/core'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useSession } from '@/shared/auth/session'
+import { ForbiddenPage } from './ErrorPages'
 import { type Access, canAccess } from './nav'
 
-/** Route guard: anonymous users go to /login (and come back), wrong role sees a 403 message. */
+/** Route guard: anonymous users go to /login (and come back), wrong role sees a 403 page. */
 export function RequireAccess({ access }: { access: Access }) {
-  const { t } = useTranslation()
   const { role, ready } = useSession()
   const location = useLocation()
 
@@ -18,6 +17,6 @@ export function RequireAccess({ access }: { access: Access }) {
     )
   }
   if (role === null) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
-  if (!canAccess(access, role)) return <Alert color="red">{t('auth.forbidden')}</Alert>
+  if (!canAccess(access, role)) return <ForbiddenPage />
   return <Outlet />
 }

@@ -63,7 +63,7 @@ export function TopBar() {
   return (
     <Group h="100%" px="md" justify="space-between" wrap="nowrap">
       <Group gap="sm" wrap="nowrap">
-        <Burger opened={!collapsed} onClick={toggleSidebar} size="sm" aria-label={collapsed ? t('nav.expand') : t('nav.collapse')} />
+        <Burger opened={!collapsed} onClick={toggleSidebar} size="sm" visibleFrom="md" aria-label={collapsed ? t('nav.expand') : t('nav.collapse')} />
         <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>
           <Group gap={6} wrap="nowrap">
             <BRAND_ICON size={22} />
