@@ -30,13 +30,14 @@ function useNow(): number {
   return now
 }
 
-function Metric({ label, value, tone }: { label: string; value: string; tone?: 'alert' }) {
+/** `width` reserves room (in `ch`) for the value so changing numbers never shift neighbours. */
+function Metric({ label, value, tone, width }: { label: string; value: string; tone?: 'alert'; width: number }) {
   return (
     <Group gap={6} wrap="nowrap" visibleFrom="md">
       <Text size="xs" c="dimmed">
         {label}
       </Text>
-      <Text size="sm" fw={500} className="ps-mono" c={tone === 'alert' ? 'azure' : undefined}>
+      <Text size="sm" fw={500} className="ps-mono" miw={`${width}ch`} c={tone === 'alert' ? 'azure' : undefined}>
         {value}
       </Text>
     </Group>
@@ -56,7 +57,7 @@ export function TopBar() {
 
   const outage = (regions.data ?? []).reduce((sum, r) => sum + outageLoadMw(r), 0)
   const withoutPower = overview.data?.queuesWithoutPowerNow
-  const secondsAgo = overview.dataUpdatedAt ? Math.max(0, Math.round((now - overview.dataUpdatedAt) / 1000)) : null
+  const secondsAgo = overview.dataUpdatedAt ? Math.min(99, Math.max(0, Math.round((now - overview.dataUpdatedAt) / 1000))) : null
   const clock = DateTime.fromMillis(now, { zone: ZONE }).toFormat('HH:mm:ss')
 
   return (
@@ -73,9 +74,9 @@ export function TopBar() {
       </Group>
 
       <Group gap="xl" wrap="nowrap">
-        <Metric label={t('topbar.withoutPower')} value={withoutPower === undefined ? '—' : String(withoutPower)} tone={withoutPower ? 'alert' : undefined} />
-        <Metric label={t('topbar.outageLoad')} value={regions.data ? `${outage.toFixed(1)} ${t('common.mw')}` : '—'} />
-        <Metric label={t('topbar.publishedSchedules')} value={overview.data ? String(overview.data.publishedScheduleCount) : '—'} />
+        <Metric label={t('topbar.withoutPower')} value={withoutPower === undefined ? '—' : String(withoutPower)} tone={withoutPower ? 'alert' : undefined} width={4} />
+        <Metric label={t('topbar.outageLoad')} value={regions.data ? `${outage.toFixed(1)} ${t('common.mw')}` : '—'} width={12} />
+        <Metric label={t('topbar.publishedSchedules')} value={overview.data ? String(overview.data.publishedScheduleCount) : '—'} width={4} />
       </Group>
 
       <Group gap="sm" wrap="nowrap">
@@ -83,11 +84,10 @@ export function TopBar() {
           <Text fw={500} className="ps-mono">
             {clock}
           </Text>
-          {secondsAgo !== null && (
-            <Text size="xs" c="dimmed">
-              {t('topbar.updated', { seconds: secondsAgo })}
-            </Text>
-          )}
+          {/* Fixed width + tabular digits: the label never changes size as the seconds tick. */}
+          <Text size="xs" c="dimmed" w={150} style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+            {secondsAgo === null ? '' : t('topbar.updated', { seconds: secondsAgo })}
+          </Text>
         </Group>
 
         <SegmentedControl
