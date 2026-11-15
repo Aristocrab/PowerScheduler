@@ -27,7 +27,7 @@ export function DashboardPage() {
 
   return (
     <Stack gap="lg">
-      <Title order={2} fw={300}>
+      <Title order={2}>
         {t('dashboard.title')}
       </Title>
       <Grid gap="lg">
@@ -103,7 +103,7 @@ function Kpi({ label, value, accent = false }: { label: string; value: number; a
       <Text size="xs" c="dimmed">
         {label}
       </Text>
-      <Text className="ps-kpi-value" c={accent && value > 0 ? 'ember' : undefined}>
+      <Text className="ps-kpi-value" c={accent && value > 0 ? 'azure' : undefined}>
         {value}
       </Text>
     </Card>

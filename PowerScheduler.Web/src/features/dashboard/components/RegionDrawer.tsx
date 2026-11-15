@@ -32,7 +32,7 @@ export function RegionDrawer({ region, onClose }: Props) {
                     {t('dashboard.drawer.outageLoad')} {Number(sector.outageLoadMw).toFixed(1)} / {Number(sector.capacityMw).toFixed(1)} {t('common.mw')}
                   </Text>
                 </Group>
-                <Progress value={percent} color="ember" size="xs" />
+                <Progress value={percent} color="azure" size="xs" />
                 <Stack gap={6}>
                   {sector.queues.map((queue) => (
                     <div key={queue.queueId} className="ps-pill">
@@ -49,7 +49,7 @@ export function RegionDrawer({ region, onClose }: Props) {
                             ? t('dashboard.drawer.nextOutage', { time: formatTime(queue.nextOutageStartsAt, i18n.language) })
                             : ''}
                       </Text>
-                      <Badge variant="light" color={queue.isOutageNow ? 'ember' : 'green'}>
+                      <Badge variant="light" color={queue.isOutageNow ? 'azure' : 'green'}>
                         {queue.isOutageNow ? t('dashboard.drawer.withoutPower') : t('dashboard.drawer.noOutage')}
                       </Badge>
                       <Text size="sm" className="ps-mono" w={72} ta="right">

@@ -1,0 +1,171 @@
+/* Near-black canvas with stepped charcoal surfaces; depth comes from lighter levels, not borders. */
+
+:root {
+  --ps-accent: #3b82f6;
+  --ps-accent-soft: rgba(59, 130, 246, 0.14);
+  --ps-surface-1: #1a1a1a;
+  --ps-surface-2: #222222;
+  --ps-surface-3: #2a2a2a;
+  --ps-mono: 'Geist Mono Variable', ui-monospace, monospace;
+}
+
+/* ---------- dark (default) ---------- */
+
+:root[data-mantine-color-scheme='dark'] {
+  --mantine-color-body: #0d0d0d;
+  --mantine-color-default-border: rgba(255, 255, 255, 0.06);
+  --mantine-color-default-hover: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-AppShell-main {
+  background: transparent;
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-AppShell-header {
+  background: #0d0d0d;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-AppShell-navbar {
+  background: #111111;
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* Panels: solid level-1 surface, no border. Nested containers step up to level 2. */
+:root[data-mantine-color-scheme='dark'] .mantine-Card-root,
+:root[data-mantine-color-scheme='dark'] .mantine-Paper-root,
+:root[data-mantine-color-scheme='dark'] .mantine-Alert-root {
+  background: var(--ps-surface-1);
+  border: none;
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-Card-root .mantine-Card-root,
+:root[data-mantine-color-scheme='dark'] .mantine-Card-root .mantine-Paper-root {
+  background: var(--ps-surface-2);
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-Modal-content,
+:root[data-mantine-color-scheme='dark'] .mantine-Drawer-content,
+:root[data-mantine-color-scheme='dark'] .mantine-Menu-dropdown,
+:root[data-mantine-color-scheme='dark'] .mantine-Popover-dropdown,
+:root[data-mantine-color-scheme='dark'] .mantine-Select-dropdown,
+:root[data-mantine-color-scheme='dark'] .mantine-DateTimePicker-dropdown {
+  background: var(--ps-surface-1);
+  border: none;
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-Modal-header,
+:root[data-mantine-color-scheme='dark'] .mantine-Drawer-header {
+  background: transparent;
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-Table-tr {
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-Input-input,
+:root[data-mantine-color-scheme='dark'] .mantine-InputWrapper-root .mantine-Input-input {
+  background: var(--ps-surface-2);
+  border-color: transparent;
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-SegmentedControl-root {
+  background: var(--ps-surface-2);
+}
+:root[data-mantine-color-scheme='dark'] .mantine-SegmentedControl-indicator {
+  background: var(--ps-surface-3);
+  box-shadow: none;
+}
+
+/* ---------- both schemes ---------- */
+
+/* Titles are Geist Bold. */
+h1,
+h2,
+h3,
+h4,
+.mantine-Title-root {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Active sidebar item: soft blue pill with a blue marker. */
+.mantine-NavLink-root {
+  position: relative;
+  border-radius: var(--mantine-radius-md);
+}
+.mantine-NavLink-root[data-active] {
+  background: var(--ps-accent-soft);
+  color: var(--mantine-color-text);
+}
+.mantine-NavLink-root[data-active]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 24%;
+  bottom: 24%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--ps-accent);
+}
+
+.ps-wordmark {
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ps-wordmark-dot {
+  color: var(--ps-accent);
+  margin: 0 0.35em;
+}
+
+.ps-kpi-value {
+  font-size: 2.6rem;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.ps-mono {
+  font-family: var(--ps-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Map hotspot pulse. */
+@keyframes ps-pulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+.ps-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ps-pulse 2.8s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-pulse {
+    animation: none;
+    opacity: 0.25;
+  }
+}
+
+/* Queue rows in the drawer: nested level-2 pills. */
+.ps-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: 8px 14px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--ps-surface-2);
+}

@@ -26,7 +26,7 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
         <defs>
           {/* solid core + soft rings that fade outward */}
           <radialGradient id={gradientId}>
-            <stop offset="0%" stopColor="#ffd2b8" stopOpacity="0.95" />
+            <stop offset="0%" stopColor="#dbeafe" stopOpacity="0.95" />
             <stop offset="22%" stopColor={ACCENT} stopOpacity="0.9" />
             <stop offset="55%" stopColor={ACCENT} stopOpacity="0.28" />
             <stop offset="100%" stopColor={ACCENT} stopOpacity="0" />
@@ -73,7 +73,7 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
               <g key={code} opacity={intensity}>
                 <circle className="ps-pulse" cx={cx} cy={cy} r={radius * 2.1} fill={`url(#${gradientId})`} />
                 <circle cx={cx} cy={cy} r={radius * 1.6} fill={`url(#${gradientId})`} />
-                <circle cx={cx} cy={cy} r={radius * 0.38} fill="#ffe1cf" />
+                <circle cx={cx} cy={cy} r={radius * 0.38} fill="#dbeafe" />
               </g>
             )
           })}

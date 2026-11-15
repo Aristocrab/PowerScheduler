@@ -37,7 +37,7 @@ function Metric({ label, value, tone }: { label: string; value: string; tone?: '
       <Text size="xs" c="dimmed">
         {label}
       </Text>
-      <Text size="sm" fw={500} className="ps-mono" c={tone === 'alert' ? 'ember' : undefined}>
+      <Text size="sm" fw={500} className="ps-mono" c={tone === 'alert' ? 'azure' : undefined}>
         {value}
       </Text>
     </Group>
@@ -66,7 +66,7 @@ export function TopBar() {
         <Burger opened={!collapsed} onClick={toggleSidebar} size="sm" visibleFrom="md" aria-label={collapsed ? t('nav.expand') : t('nav.collapse')} />
         <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>
           <Group gap={6} wrap="nowrap">
-            <BRAND_ICON size={20} color="var(--ember-accent)" />
+            <BRAND_ICON size={20} color="var(--ps-accent)" />
             <span className="ps-wordmark">
               Power<span className="ps-wordmark-dot">•</span>Scheduler
             </span>
