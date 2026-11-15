@@ -24,18 +24,28 @@ public sealed class PluginSmokeTestOutcome
 /// </summary>
 public static class PluginSmokeTest
 {
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(3);
+    /// <summary>
+    /// Long enough for a factor that asks a web service (each request may take up to 10 seconds).
+    /// </summary>
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(12);
 
     private const int SlotCount = 24;
 
-    public static async Task<PluginSmokeTestOutcome> RunAsync(byte[] assemblyBytes, PluginKind kind, CancellationToken cancellationToken)
+    public static Task<PluginSmokeTestOutcome> RunAsync(byte[] assemblyBytes, PluginKind kind, CancellationToken cancellationToken) =>
+        RunAsync(assemblyBytes, kind, DefaultTimeout, cancellationToken);
+
+    public static async Task<PluginSmokeTestOutcome> RunAsync(
+        byte[] assemblyBytes,
+        PluginKind kind,
+        TimeSpan limit,
+        CancellationToken cancellationToken)
     {
         var context = new ThrowAwayContext();
         try
         {
             using var stream = new MemoryStream(assemblyBytes);
             var assembly = context.LoadFromStream(stream);
-            return await InspectAndRunAsync(assembly, kind, cancellationToken);
+            return await InspectAndRunAsync(assembly, kind, limit, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -47,7 +57,7 @@ public static class PluginSmokeTest
         }
     }
 
-    private static async Task<PluginSmokeTestOutcome> InspectAndRunAsync(Assembly assembly, PluginKind kind, CancellationToken cancellationToken)
+    private static async Task<PluginSmokeTestOutcome> InspectAndRunAsync(Assembly assembly, PluginKind kind, TimeSpan limit, CancellationToken cancellationToken)
     {
         var types = assembly.GetTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false, IsPublic: true }
@@ -67,13 +77,13 @@ public static class PluginSmokeTest
         var instance = Activator.CreateInstance(type);
         return instance switch
         {
-            IScheduleFactor factor when kind == PluginKind.Factor => await RunFactorAsync(factor, cancellationToken),
-            IScheduleSolver solver when kind == PluginKind.Solver => await RunSolverAsync(solver, cancellationToken),
+            IScheduleFactor factor when kind == PluginKind.Factor => await RunFactorAsync(factor, limit, cancellationToken),
+            IScheduleSolver solver when kind == PluginKind.Solver => await RunSolverAsync(solver, limit, cancellationToken),
             _ => Failed($"The class implements the wrong interface: a {kind.ToString().ToLowerInvariant()} was expected.")
         };
     }
 
-    private static async Task<PluginSmokeTestOutcome> RunFactorAsync(IScheduleFactor factor, CancellationToken cancellationToken)
+    private static async Task<PluginSmokeTestOutcome> RunFactorAsync(IScheduleFactor factor, TimeSpan limit, CancellationToken cancellationToken)
     {
         var header = CheckHeader(factor.Key, factor.DisplayNames, "Factor");
         if (header is not null)
@@ -86,9 +96,12 @@ public static class PluginSmokeTest
             return Failed("DefaultWeight must be a number from 0 to 1.");
         }
 
+        // The same guarded client the factor gets when it really runs: public addresses only.
+        using var http = new HttpClient(PluginHttp.CreateHandler()) { Timeout = PluginHttp.RequestTimeout };
         var slots = Slots();
         var context = new FactorContext
         {
+            Http = http,
             RegionId = Guid.NewGuid(),
             RegionCode = "UA-99",
             TimeZone = DateTimeZoneProviders.Tzdb["Europe/Kyiv"],
@@ -96,7 +109,7 @@ public static class PluginSmokeTest
             Slots = slots
         };
 
-        var (result, error) = await ExecuteAsync(token => factor.EvaluateAsync(context, token), cancellationToken);
+        var (result, error) = await ExecuteAsync(token => factor.EvaluateAsync(context, token), limit, cancellationToken);
         if (result is null)
         {
             return Failed(error ?? "EvaluateAsync returned nothing.");
@@ -129,7 +142,7 @@ public static class PluginSmokeTest
         return errors.Count > 0 ? new PluginSmokeTestOutcome { Errors = errors } : new PluginSmokeTestOutcome { Key = factor.Key };
     }
 
-    private static async Task<PluginSmokeTestOutcome> RunSolverAsync(IScheduleSolver solver, CancellationToken cancellationToken)
+    private static async Task<PluginSmokeTestOutcome> RunSolverAsync(IScheduleSolver solver, TimeSpan limit, CancellationToken cancellationToken)
     {
         var header = CheckHeader(solver.Key, solver.DisplayNames, "Solver");
         if (header is not null)
@@ -163,7 +176,7 @@ public static class PluginSmokeTest
                 AllowCriticalCuts = allowCriticalCuts
             };
 
-            var (solution, error) = await ExecuteAsync(token => solver.SolveAsync(problem, token), cancellationToken);
+            var (solution, error) = await ExecuteAsync(token => solver.SolveAsync(problem, token), limit, cancellationToken);
             if (solution is null)
             {
                 return Failed(error ?? "SolveAsync returned nothing.");
@@ -219,27 +232,27 @@ public static class PluginSmokeTest
         return null;
     }
 
-    private static async Task<(T? Result, string? Error)> ExecuteAsync<T>(Func<CancellationToken, Task<T>> run, CancellationToken cancellationToken)
+    private static async Task<(T? Result, string? Error)> ExecuteAsync<T>(Func<CancellationToken, Task<T>> run, TimeSpan limit, CancellationToken cancellationToken)
         where T : class
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(Timeout);
+        timeout.CancelAfter(limit);
 
         try
         {
             // Task.Run keeps a plugin that blocks its thread from freezing the request; it still gets only the timeout.
             var task = Task.Run(() => run(timeout.Token), CancellationToken.None);
-            var finished = await Task.WhenAny(task, Task.Delay(Timeout + TimeSpan.FromMilliseconds(500), cancellationToken));
+            var finished = await Task.WhenAny(task, Task.Delay(limit + TimeSpan.FromMilliseconds(500), cancellationToken));
             if (finished != task)
             {
-                return (null, $"The test run took longer than {Timeout.TotalSeconds:0} seconds.");
+                return (null, $"The test run took longer than {limit.TotalSeconds:0} seconds.");
             }
 
             return (await task, null);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return (null, $"The test run took longer than {Timeout.TotalSeconds:0} seconds.");
+            return (null, $"The test run took longer than {limit.TotalSeconds:0} seconds.");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

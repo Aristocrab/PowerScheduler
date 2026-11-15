@@ -48,6 +48,15 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 
 builder.Services.Configure<WeatherOptions>(builder.Configuration.GetSection(WeatherOptions.SectionName));
 builder.Services.AddHttpClient<IWeatherProvider, OpenMeteoWeatherProvider>();
+
+// What plugins get as FactorContext.Http: public addresses only, 10 s per request, 1 MB per response.
+builder.Services.AddHttpClient(PluginHttp.ClientName, client =>
+    {
+        client.Timeout = PluginHttp.RequestTimeout;
+        client.MaxResponseContentBufferSize = PluginHttp.MaxResponseBytes;
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("PowerScheduler-Plugin/1.0");
+    })
+    .ConfigurePrimaryHttpMessageHandler(PluginHttp.CreateHandler);
 var keysFolder = Path.GetFullPath(
     builder.Configuration["DataProtection:KeysFolder"] ?? "keys",
     builder.Environment.ContentRootPath);

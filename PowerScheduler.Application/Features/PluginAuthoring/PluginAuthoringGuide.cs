@@ -10,12 +10,12 @@ public static class PluginAuthoringGuide
 
         RULES
         - Up to 200 lines and 20 KB. Public sealed class with a public parameterless constructor. No namespace is required.
-        - Use only: System, System.Collections.Generic, System.Linq, System.Globalization, System.Text, System.Threading (CancellationToken only), System.Threading.Tasks, NodaTime, PowerScheduler.PluginContract.
-        - Forbidden: files, network, processes, reflection (typeof, GetType, Activator), Environment, Console, threads, Task.Run, unsafe or native code, assembly attributes. The code is checked and an admin reads it before it is saved.
+        - Use only: System, System.Collections.Generic, System.Linq, System.Globalization, System.Text, System.Text.Json, System.Net.Http.Json, System.Threading (CancellationToken only), System.Threading.Tasks, Microsoft.Extensions.Logging, NodaTime, PowerScheduler.PluginContract, and from System.Net.Http only HttpClient, HttpRequestMessage, HttpResponseMessage, HttpMethod, HttpContent, StringContent, HttpRequestException.
+        - Forbidden: files, processes, sockets, creating your own HttpClient (use context.Http), reflection (typeof, GetType, Activator), Environment, Console, threads, Task.Run, unsafe or native code, assembly attributes. The code is checked and an admin reads it before it is saved.
         - Key: lowercase kebab-case (for example "rain-risk"), unique among all factors or algorithms.
         - DisplayNames: a dictionary with BOTH "uk" and "en" entries (the names in Ukrainian and English). Pass the same two names as nameUk and nameEn.
         - The plugin is created switched OFF; an admin switches it on.
-        - The code runs once on a made-up problem (24 hourly slots) and must finish within 3 seconds.
+        - The code runs once on a made-up problem (24 hourly slots) and must finish within 12 seconds. A factor that uses HTTP really calls the service during that run.
 
         FACTOR (IScheduleFactor)
         - string Key; IReadOnlyDictionary<string, string> DisplayNames; double DefaultWeight (0..1);
@@ -23,6 +23,8 @@ public static class PluginAuthoringGuide
         - FactorContext: RegionId (Guid), RegionCode (string, like "UA-46"), TimeZone (NodaTime DateTimeZone, Europe/Kyiv), Period (Interval), Slots (IReadOnlyList<SlotDescriptor> with Index and Interval).
         - Return FactorResult { FactorKey = Key, Scores = one SlotScore { SlotIndex, Tolerance } per slot }. Tolerance is 0..1: 1 means an outage is well tolerated in that slot, 0 means it should be avoided.
         - A slot's local time: context.Slots[i].Interval.Start.InZone(context.TimeZone).
+        - context.Logger is a Microsoft.Extensions.Logging ILogger (for example context.Logger.LogInformation("Loaded {Count} values", n)); it writes to the server log. Log failures and surprises, not every slot.
+        - context.Http is the only way to make HTTP requests (for example a forecast from a public JSON API). Public addresses only (never localhost or private networks), 10 seconds per request, 1 MB per response. Always catch HttpRequestException (and TaskCanceledException) and fall back to neutral scores (Tolerance 0.5) instead of throwing, so a web outage does not break the schedule. Parse JSON with System.Text.Json (JsonDocument).
 
         ALGORITHM (IScheduleSolver)
         - string Key; IReadOnlyDictionary<string, string> DisplayNames;

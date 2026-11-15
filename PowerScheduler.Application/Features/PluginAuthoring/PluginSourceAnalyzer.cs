@@ -24,8 +24,22 @@ public static class PluginSourceAnalyzer
         "System.Text",
         "System.Threading",
         "System.Threading.Tasks",
+        "System.Text.Json",
+        "System.Text.Json.Nodes",
+        "System.Net.Http.Json",
+        "Microsoft.Extensions.Logging",
         "PowerScheduler.PluginContract"
     ];
+
+    /// <summary>
+    /// Namespaces of which only these types may be used: HTTP goes through <c>FactorContext.Http</c> and its
+    /// request and response types, never through handlers, sockets or DNS.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, HashSet<string>> AllowedTypesInNamespace = new Dictionary<string, HashSet<string>>
+    {
+        ["System.Net.Http"] = ["HttpClient", "HttpRequestMessage", "HttpResponseMessage", "HttpMethod", "HttpContent", "StringContent", "HttpRequestException"],
+        ["System.Net"] = ["HttpStatusCode"]
+    };
 
     /// <summary>
     /// Types that are inside an allowed namespace but still give access to the machine or to reflection.
@@ -64,6 +78,9 @@ public static class PluginSourceAnalyzer
                 case AttributeListSyntax { Target: not null } list when list.Target.Identifier.Text is "assembly" or "module":
                     problems.Add($"line {line}: assembly and module attributes are added by the system, not by the plugin.");
                     break;
+                case BaseObjectCreationExpressionSyntax creation when IsHttpClient(model.GetTypeInfo(creation).Type):
+                    problems.Add($"line {line}: do not create an HttpClient; use the one in context.Http.");
+                    break;
                 case SimpleNameSyntax name:
                     CheckName(name, model, ownAssembly, line, problems);
                     break;
@@ -101,7 +118,14 @@ public static class PluginSourceAnalyzer
         var ns = type.ContainingNamespace.ToDisplayString();
         var fullName = $"{ns}.{type.Name}";
 
-        if (!IsAllowedNamespace(ns))
+        if (AllowedTypesInNamespace.TryGetValue(ns, out var allowedTypes))
+        {
+            if (!allowedTypes.Contains(type.Name))
+            {
+                problems.Add($"line {line}: '{type.Name}' from {ns} is not allowed in plugins.");
+            }
+        }
+        else if (!IsAllowedNamespace(ns))
         {
             problems.Add($"line {line}: '{type.Name}' from {ns} is not allowed in plugins.");
         }
@@ -118,6 +142,9 @@ public static class PluginSourceAnalyzer
             problems.Add($"line {line}: Task.{symbol.Name} is not allowed in plugins.");
         }
     }
+
+    private static bool IsHttpClient(ITypeSymbol? type) =>
+        type is { Name: "HttpClient" } && type.ContainingNamespace.ToDisplayString() == "System.Net.Http";
 
     private static bool IsAllowedNamespace(string ns) =>
         AllowedNamespaces.Contains(ns) || ns == "NodaTime" || ns.StartsWith("NodaTime.", StringComparison.Ordinal);

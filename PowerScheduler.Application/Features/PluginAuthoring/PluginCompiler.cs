@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using NodaTime;
@@ -35,6 +36,12 @@ public static class PluginCompiler
         "System.Collections",
         "System.Linq",
         "System.Threading.Tasks",
+        "System.Memory",
+        "System.Net.Http",
+        "System.Net.Primitives",
+        "System.Private.Uri",
+        "System.Text.Json",
+        "System.Text.Encodings.Web",
         "netstandard"
     };
 
@@ -119,7 +126,8 @@ public static class PluginCompiler
         [
             .. platform,
             MetadataReference.CreateFromFile(typeof(Instant).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(IScheduleFactor).Assembly.Location)
+            MetadataReference.CreateFromFile(typeof(IScheduleFactor).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(ILogger).Assembly.Location)
         ];
     }
 }

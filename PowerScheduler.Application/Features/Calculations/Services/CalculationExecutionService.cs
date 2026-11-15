@@ -1,4 +1,5 @@
 using System.Globalization;
+using PowerScheduler.Application.Features.Plugins;
 using PowerScheduler.Application.Features.Plugins.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,8 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
     private readonly IServiceProvider _serviceProvider;
     private readonly IEnumerable<IScheduleFactor> _builtInFactors;
     private readonly IPluginRegistry _pluginRegistry;
+    private readonly IHttpClientFactory _httpClients;
+    private readonly ILoggerFactory _loggerFactory;
     private readonly IPluginAvailabilityService _availability;
     private readonly ILogger<CalculationExecutionService> _logger;
 
@@ -34,6 +37,8 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
         IServiceProvider serviceProvider,
         IEnumerable<IScheduleFactor> factors,
         IPluginRegistry pluginRegistry,
+        IHttpClientFactory httpClients,
+        ILoggerFactory loggerFactory,
         IPluginAvailabilityService availability,
         ILogger<CalculationExecutionService> logger)
     {
@@ -42,6 +47,8 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
         _serviceProvider = serviceProvider;
         _builtInFactors = factors;
         _pluginRegistry = pluginRegistry;
+        _httpClients = httpClients;
+        _loggerFactory = loggerFactory;
         _availability = availability;
         _logger = logger;
     }
@@ -290,15 +297,6 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
             .GroupBy(f => f.Key)
             .ToDictionary(g => g.Key, g => g.First());
 
-        var context = new FactorContext
-        {
-            RegionId = region.Id,
-            RegionCode = region.Code,
-            TimeZone = DateTimeZoneProviders.Tzdb[TimeZoneId],
-            Period = period,
-            Slots = slots
-        };
-
         var scores = new List<WeightedFactorScores>();
         foreach (var factor in weights.Where(f => !disabledFactorKeys.Contains(f.Key)))
         {
@@ -307,6 +305,18 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
                 warnings.Add($"Factor '{factor.Key}' is not available and was ignored.");
                 continue;
             }
+
+            // Every factor gets its own logger (category Plugin.<key>) and the guarded HTTP client for plugins.
+            var context = new FactorContext
+            {
+                RegionId = region.Id,
+                RegionCode = region.Code,
+                TimeZone = DateTimeZoneProviders.Tzdb[TimeZoneId],
+                Period = period,
+                Slots = slots,
+                Logger = _loggerFactory.CreateLogger($"Plugin.{factor.Key}"),
+                Http = _httpClients.CreateClient(PluginHttp.ClientName)
+            };
 
             try
             {

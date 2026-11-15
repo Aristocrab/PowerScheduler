@@ -127,7 +127,10 @@ public sealed class PluginAuthoringTests
 
     [Theory]
     [InlineData("var text = System.IO.File.ReadAllText(\"/etc/passwd\");", "File")]
-    [InlineData("var client = new System.Net.Http.HttpClient();", "System.Net.Http")]
+    [InlineData("var client = new System.Net.Http.HttpClient();", "HttpClient")]
+    [InlineData("var handler = new System.Net.Http.HttpClientHandler();", "HttpClientHandler")]
+    [InlineData("var addresses = System.Net.Dns.GetHostAddresses(\"example.com\");", "Dns")]
+    [InlineData("var socket = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);", "System.Net.Sockets")]
     [InlineData("System.Diagnostics.Process.Start(\"cmd\");", "System.Diagnostics")]
     [InlineData("var t = typeof(string);", "typeof")]
     [InlineData("var t = new object().GetType();", "GetType")]
@@ -203,7 +206,7 @@ public sealed class PluginAuthoringTests
             "return Task.FromResult(new FactorResult { FactorKey = Key, Scores = scores });",
             "return new TaskCompletionSource<FactorResult>().Task;");
 
-        var outcome = await PluginSmokeTest.RunAsync(Compile(code).Assembly!, PluginKind.Factor, CancellationToken.None);
+        var outcome = await PluginSmokeTest.RunAsync(Compile(code).Assembly!, PluginKind.Factor, TimeSpan.FromSeconds(1), CancellationToken.None);
 
         outcome.Succeeded.ShouldBeFalse();
         outcome.Errors.ShouldContain(error => error.Contains("longer than", StringComparison.Ordinal));
@@ -223,5 +226,71 @@ public sealed class PluginAuthoringTests
         var outcome = await PluginSmokeTest.RunAsync(compiled.Assembly!, PluginKind.Factor, CancellationToken.None);
         outcome.Errors.ShouldBeEmpty();
         outcome.Key.ShouldBe("weekend");
+    }
+
+    private const string LoggingAndHttpFactor = """
+        using System;
+        using System.Collections.Generic;
+        using System.Linq;
+        using System.Net.Http;
+        using System.Threading;
+        using System.Threading.Tasks;
+        using Microsoft.Extensions.Logging;
+        using PowerScheduler.PluginContract;
+
+        public sealed class ForecastFactor : IScheduleFactor
+        {
+            public string Key => "forecast";
+
+            public IReadOnlyDictionary<string, string> DisplayNames { get; } = new Dictionary<string, string>
+            {
+                ["uk"] = "Прогноз",
+                ["en"] = "Forecast"
+            };
+
+            public double DefaultWeight => 0.3;
+
+            public async Task<FactorResult> EvaluateAsync(FactorContext context, CancellationToken cancellationToken)
+            {
+                var tolerance = 0.5;
+                try
+                {
+                    // an internal address: the guarded client must refuse it
+                    var text = await context.Http.GetStringAsync("http://127.0.0.1:9/forecast", cancellationToken);
+                    tolerance = text.Length > 0 ? 1.0 : 0.5;
+                }
+                catch (HttpRequestException exception)
+                {
+                    context.Logger.LogWarning("Forecast unavailable: {Reason}", exception.Message);
+                }
+
+                var scores = context.Slots.Select(slot => new SlotScore { SlotIndex = slot.Index, Tolerance = tolerance }).ToList();
+                return new FactorResult { FactorKey = Key, Scores = scores };
+            }
+        }
+        """;
+
+    [Fact]
+    public async Task AFactorMayLogAndUseTheHttpClientFromTheContext_ButAnInternalAddressIsRefused()
+    {
+        var compiled = Compile(LoggingAndHttpFactor);
+        compiled.Errors.ShouldBeEmpty();
+
+        var outcome = await PluginSmokeTest.RunAsync(compiled.Assembly!, PluginKind.Factor, CancellationToken.None);
+
+        // the request to 127.0.0.1 was refused, the factor fell back to neutral scores and still passed
+        outcome.Errors.ShouldBeEmpty();
+        outcome.Key.ShouldBe("forecast");
+    }
+
+    [Fact]
+    public void AFactorThatBuildsItsOwnHttpClient_IsRejected()
+    {
+        var code = LoggingAndHttpFactor.Replace("context.Http.GetStringAsync", "new HttpClient().GetStringAsync");
+
+        var outcome = Compile(code);
+
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Errors.ShouldContain(error => error.Contains("context.Http", StringComparison.Ordinal));
     }
 }
