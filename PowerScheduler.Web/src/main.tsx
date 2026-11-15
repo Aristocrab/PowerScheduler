@@ -1,4 +1,4 @@
-import '@fontsource/prata'
+import '@fontsource-variable/merriweather'
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import '@mantine/core/styles.css'

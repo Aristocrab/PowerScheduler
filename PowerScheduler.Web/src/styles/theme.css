@@ -7,8 +7,8 @@
   --ps-surface-2: #222222;
   --ps-surface-3: #2a2a2a;
   --ps-mono: 'Geist Mono Variable', ui-monospace, monospace;
-  /* Prata: Latin + Cyrillic, a single weight (400) so headers never use synthetic bold. */
-  --ps-heading: 'Prata', 'Geist Variable', system-ui, serif;
+  /* Merriweather: Latin + Cyrillic, variable weight. */
+  --ps-heading: 'Merriweather Variable', 'Geist Variable', Georgia, serif;
 }
 
 /* ---------- dark (default) ---------- */
@@ -75,7 +75,7 @@
 
 /* ---------- both schemes ---------- */
 
-/* Headers: Prata (single weight, no bold). */
+/* Headers: Merriweather Bold. */
 h1,
 h2,
 h3,
@@ -85,8 +85,8 @@ h4,
 .mantine-Modal-title,
 .ps-heading {
   font-family: var(--ps-heading);
-  font-weight: 400;
-  letter-spacing: 0;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 /* No divider lines: spacing and surface steps separate the areas. */
@@ -125,7 +125,7 @@ h4,
 
 .ps-wordmark {
   font-family: var(--ps-heading);
-  font-weight: 400;
+  font-weight: 700;
   font-size: 0.78rem;
   letter-spacing: 0.26em;
   text-transform: uppercase;

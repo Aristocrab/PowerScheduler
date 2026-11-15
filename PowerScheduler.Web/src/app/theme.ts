@@ -34,7 +34,7 @@ export const theme = createTheme({
   colors: { azure, dark },
   fontFamily: '"Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif',
   fontFamilyMonospace: '"Geist Mono Variable", ui-monospace, "Cascadia Mono", monospace',
-  headings: { fontFamily: '"Prata", "Geist Variable", system-ui, serif', fontWeight: '400' },
+  headings: { fontFamily: '"Merriweather Variable", "Geist Variable", Georgia, serif', fontWeight: '700' },
   defaultRadius: 'md',
   radius: { xs: '6px', sm: '10px', md: '14px', lg: '20px', xl: '24px' },
   components: {
