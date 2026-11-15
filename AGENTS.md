@@ -112,6 +112,13 @@ Aggregates reference each other by `Guid` id only, never by navigation across ag
 - Value objects are sealed classes inheriting `ValueObject` (equality by components). No `record`.
 - Invariant violations throw `DomainException` (mapped to `400`/`409` by the API); expected outcomes (not found, has dependents) are result enums.
 
+
+### v2.5: plugins written in the chat
+
+- An admin can describe a factor or an algorithm in the chat and the AI writes it as C# source; the system compiles it with Roslyn (`Features/PluginAuthoring`: `PluginCompiler`, `PluginSourceAnalyzer`, `PluginSmokeTest`, `PluginAuthoringService`) and stores it as a normal plugin DLL named `ai-<key>.dll`, **switched off**. Admin-only tools: `get_plugin_authoring_guide`, `check_plugin_code` (compile + analyse, runs nothing) and `create_plugin` (a confirmation card shows the whole code).
+- The analyzer allows only System (without Type, Activator, Environment, GC, Console, threads, Task.Run), System.Collections.Generic, System.Linq, System.Globalization, System.Text, System.Threading.Tasks, NodaTime and the plugin contract; typeof, GetType, extern/native code and assembly attributes are rejected. It is a filter, NOT a sandbox: the admin reading the code is the real protection, and an enabled plugin runs in the server process.
+- The code RUNS only after the admin confirmed it (`PluginSmokeTest`: contract and key checks, then one run on a made-up problem under a 3 s timeout). Limits: 200 lines, 20 KB. The SHA-256 of the source is logged.
+- `IPluginRegistry` is now a growing registry (not DI registrations): plugin factors and solvers are read from it (`Factors`, `Solvers`, `Register`), so a new plugin, uploaded or written in the chat, needs no restart. Built-in components stay in DI.
 ## 4. Application: Feature Slices
 
 `Application/Features/<FeatureName>/` with subfolders:
