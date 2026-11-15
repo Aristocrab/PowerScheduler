@@ -29,7 +29,6 @@ Architecture: Domain-Driven Design with feature slices. English code; Ukrainian 
 | алгоритм | `Solver` / `IScheduleSolver` |
 | розрахунок | `ScheduleCalculationJob` |
 | мод / плагін | `Plugin` |
-| свято | `PublicHoliday` |
 
 ## 1. Stack
 
@@ -80,15 +79,23 @@ Domain has no per-aggregate folders:
 ### Aggregates
 | Aggregate root | Owns |
 | :--- | :--- |
-| `Region` | `GridSector`, `ConsumerQueue` |
-| `Schedule` | `ScheduleSlot`, `ScheduleConstraint` |
+| `Region` | `GridSector`, `ConsumerQueue`; optional `CapacityMw` (schedules are generated only for regions that have it) |
+| `Schedule` | `ScheduleSlot` (one per region and day; created and rebuilt only by the generator, past slots never change) |
 | `Factor` | `FactorWeight` (current weight, enabled flag) |
 | `Plugin` | the factors and solvers it provides (by key) |
-| `ScheduleCalculationJob` | status, result reference |
-| `PublicHoliday` | — |
+| `ScheduleCalculationJob` | one generator run for one region: status, result, warnings, error |
+| `SchedulerSettings` | the single settings row: daily generation time, active solver key, AI base URL and encrypted API key |
 | `User` | `RefreshToken` |
 
 Aggregates reference each other by `Guid` id only, never by navigation across aggregate boundaries.
+
+### v2: generated schedules
+
+- Schedules are never created or edited by hand. A hosted worker (`DailyGenerationWorker`) and change triggers (capacity, factor weight/switch, plugin on/off, active algorithm) ask `IScheduleGenerationService` to queue one `ScheduleCalculationJob` per region that has a capacity; `CalculationWorker` runs them.
+- A run plans the not-yet-started slots of today and tomorrow (Europe/Kyiv). Deficit = total queue load − region capacity goes to the solver as `SchedulingProblem.RequiredOutageLoadMw`; there are no schedule constraints, the algorithm decides. Slot length comes from `appsettings` (`Scheduling:SlotLengthMinutes`).
+- Every built-in factor and solver is its own built-in `Plugin` row (`IsBuiltIn`, seeded at startup from `BuiltInPluginCatalog`); switching it off takes effect at once. The active algorithm lives in `SchedulerSettings`; if it is unavailable the run fails visibly and existing schedules stay.
+- Public holidays are a hardcoded built-in factor (`UkrainianHolidays`); there is no holiday entity or API.
+- `GET /api/Plugins` is readable by moderators and admins, plugin management by admins only; capacity, algorithms and settings (read) are moderator-level, settings (write) is admin-only.
 
 ### Building blocks
 - Abstract `Entity` class (`Entities/Shared/Entity.cs`): `Id`, `CreatedAt`, `UpdatedAt`. Timestamp setters are `internal` (visible to Application through `InternalsVisibleTo`) and set only by `AppDbContext`.
@@ -133,7 +140,7 @@ Services load an aggregate through `AppDbContext`, call its methods, then `SaveC
 
 - Controllers only (`[ApiController]`, `ControllerBase`, `[Route("api/[controller]")]`). No Minimal APIs, no CORS.
 - Controllers accept `Request` DTOs and return `Response` DTOs, never domain objects; no mapping and no business logic in controllers.
-- Read endpoints are anonymous. Write endpoints use `[Authorize(Roles = ...)]`. Moderator-level endpoints (schedules, calculations, factors and weights) allow both roles: `[Authorize(Roles = nameof(UserRole.Moderator) + "," + nameof(UserRole.Admin))]`. Admin-only endpoints (users, plugins, regions) use `[Authorize(Roles = nameof(UserRole.Admin))]`.
+- Read endpoints are anonymous, except plugins, capacity and settings (moderator-level reads). Write endpoints use `[Authorize(Roles = ...)]`. Moderator-level endpoints (schedules, calculations, factors and weights) allow both roles: `[Authorize(Roles = nameof(UserRole.Moderator) + "," + nameof(UserRole.Admin))]`. Admin-only endpoints (users, plugins, regions) use `[Authorize(Roles = nameof(UserRole.Admin))]`.
 - No public register endpoint; admins create moderators. Login and refresh only.
 - List endpoints are paginated (`page`, `pageSize`) and return `PagedResult<T>`; services clamp `page >= 1`, `pageSize` 1..100.
 - Delete returns a result enum that the controller maps to status codes.
@@ -151,11 +158,11 @@ Services load an aggregate through `AppDbContext`, call its methods, then `SaveC
 
 - `PluginContract` defines:
   - `IScheduleFactor` — unique key; evaluates a `FactorContext` (region, period, slots) into a normalized score per slot.
-  - `IScheduleSolver` — unique key; takes a `SchedulingProblem` (queues, constraints, weighted factor scores) and returns a `SchedulingSolution`.
+  - `IScheduleSolver` — unique key; takes a `SchedulingProblem` (queues, required outage load, weighted factor scores) and returns a `SchedulingSolution`.
 - Built-in factors (weather, public holidays, day type, night hours) and built-in solvers implement the same interfaces and are registered the same way as plugins.
 - Factor weights are stored per factor in the database (`FactorWeight`) and edited by moderators/admins. A newly discovered factor gets a default weight.
-- The calculation service applies weights to factor scores, then runs the chosen solver.
-- Calculations are asynchronous: a request creates a `ScheduleCalculationJob`; a queue and a hosted worker run it; status is read by polling.
+- The generator applies weights to factor scores, then runs the active solver.
+- Generation is asynchronous: the system creates a `ScheduleCalculationJob`; a queue and a hosted worker run it; the history is read by polling.
 - Plugins are DLLs placed in a plugins folder and scanned on startup. Each DLL loads in its own `AssemblyLoadContext`; types implementing `IScheduleFactor` / `IScheduleSolver` are registered by key.
 - External data (weather) is accessed through a port in `Interfaces/`, implemented with a typed `HttpClient`.
 
@@ -189,8 +196,8 @@ Each step ends with green `dotnet build` and `dotnet test`.
 5. **Auth** — `User`, `RefreshToken`, password hashing, JWT, login/refresh, seeded admin, admins create moderators, roles on endpoints.
 6. **Regions and queues** — CRUD slices with pagination and validators.
 7. **PluginContract** — `IScheduleFactor`, `IScheduleSolver`, problem/solution DTOs.
-8. **Factors** — `Factor` + `FactorWeight`, built-in factors (weather via port, public holidays, day type, night hours), weights API, `PublicHoliday` slice.
-9. **Schedules** — `Schedule` aggregate with slots and constraints, constraint checking, lifecycle (draft → published).
+8. **Factors** — `Factor` + `FactorWeight`, built-in factors (weather via port, public holidays, day type, night hours), weights API.
+9. **Schedules** — `Schedule` aggregate with slots (v2: generated and read-only).
 10. **Solvers and calculation** — built-in solvers, keyed registration, `ScheduleCalculationJob`, queue + worker, calculation API.
 11. **Plugins** — folder scan on startup, `AssemblyLoadContext` loading, keyed registration, `Plugin` aggregate, admin listing/enable endpoints.
 12. **Read models and extras** — map/overview endpoints, final pass on docs and tests.

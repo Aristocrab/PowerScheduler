@@ -13,8 +13,7 @@ aspire start
 aspire describe     # shows the frontend and Scalar URLs
 ```
 
-In Development the seeded admin is `admin` / `Admin12345!`. The dev database starts empty: create regions
-with ISO 3166-2:UA codes (for example `UA-32`) under Regions to see them on the map.
+In Development the seeded admin is `admin` / `Admin12345!`. The dev database starts empty: an admin creates regions with ISO 3166-2:UA codes (for example `UA-32`) with sectors and queues, then a moderator or admin sets each region's power on the Capacity page. Schedules are then generated automatically (there is no way to create them by hand).
 
 ## Checks
 
@@ -28,7 +27,7 @@ pnpm typecheck && pnpm lint && pnpm build
 
 - `src/app` — providers, router, shell, top bar, route guard, error pages
 - `src/features/<feature>` — `api` hooks and components per feature (dashboard, schedules, calculations,
-  factors, holidays, regions, plugins, users, auth)
+  factors, algorithms, capacity, regions, plugins, users, settings, auth)
 - `src/shared` — HTTP client with refresh, session store, i18n (`uk` default, `en`), time helpers, UI helpers
 
 ## Conventions
@@ -47,5 +46,5 @@ pnpm typecheck && pnpm lint && pnpm build
 | Role | Sees |
 | :--- | :--- |
 | Anonymous | Dashboard (read-only map) |
-| Moderator | + Schedules, Calculations, Factors, Holidays |
-| Admin | + Regions, Plugins, Users |
+| Moderator | + Schedules and Calculations (read-only), Factors, Algorithms, Capacity, Settings (read-only) |
+| Admin | + Regions, Plugins, Users, and editing the Settings |
