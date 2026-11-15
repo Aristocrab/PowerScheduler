@@ -1,0 +1,2 @@
+T:System.DateTime;Use NodaTime (Instant, LocalDate, LocalDateTime, ZonedDateTime) and inject IClock for "now".
+T:System.DateTimeOffset;Use NodaTime (Instant, ZonedDateTime, OffsetDateTime) and inject IClock for "now".

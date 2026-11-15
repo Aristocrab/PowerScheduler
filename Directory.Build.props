@@ -1,0 +1,24 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Nullable problems fail the build; the null-forgiving operator is covered by SourceRulesTests. -->
+    <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <!-- Known advisories in Aspire and OpenApi packages (pending upstream upgrades). Suppressed by URL, so any
+       new advisory still warns. Remove an entry once the package is upgraded. -->
+  <ItemGroup>
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-qhrr-8q5h-9q3h" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-f7vh-h5g3-7jrh" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-4g86-54fm-h9h8" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-v5pm-xwqc-g5wc" />
+  </ItemGroup>
+
+  <!-- AppHost is excluded: it uses a package lock file and contains no domain code. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'PowerScheduler.AppHost'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Link="BannedSymbols.txt" />
+  </ItemGroup>
+
+</Project>

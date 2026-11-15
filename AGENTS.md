@@ -114,20 +114,19 @@ Services load an aggregate through `AppDbContext`, call its methods, then `SaveC
 ### Naming
 - Entities and value objects: singular nouns. Services and controllers: plural feature name + `Service` / `Controller`.
 - Interfaces `I`-prefixed; service implementations sit next to their interface.
-- Private fields `_camelCase`; async methods end with `Async`.
+- Private fields `_camelCase`.
 - EF configurations: `<Entity>Configuration : IEntityTypeConfiguration<T>` in `Database/Configurations/`.
 - Factor and solver keys are lowercase kebab-case strings (`weather`, `round-robin-fairness`), unique.
 
 ### C\#
-- File-scoped namespaces.
-- Explicit constructors with `private readonly` fields. No primary constructors.
-- No `record` / `record struct`. DTOs are classes with `required` + `init` properties.
+- Explicit constructors with `private readonly` fields. DTOs are classes with `required` + `init` properties.
 - Collection expressions `[...]`.
-- Nullable reference types; avoid `!`.
-- Every async method takes `CancellationToken` last and passes it on.
+- Nullable reference types; production code uses `!` only in EF's `= null!;` initializers.
+- Every async method takes `CancellationToken` last, ends with `Async`, and passes the token on.
+- Enforced mechanically, so a red build or test names the violation: file-scoped namespaces (`.editorconfig`), nullable warnings as errors and `DateTime`/`DateTimeOffset` banned (`Directory.Build.props`, `BannedSymbols.txt`), no `record`s, primary constructors or stray `!` (`SourceRulesTests`), `Async` naming and token position (`AsyncConventionTests`).
 
 ### NodaTime
-- Never `DateTime` / `DateTimeOffset`. Use `Instant`, `LocalDate`, `LocalTime`, `Duration`, `Interval`, `ZonedDateTime`; inject `IClock` for "now".
+- Use `Instant`, `LocalDate`, `LocalTime`, `Duration`, `Interval`, `ZonedDateTime`; inject `IClock` for "now".
 - JSON and model binding are configured for NodaTime (`DateTimeZoneProviders.Tzdb`).
 
 ## 6. API Rules
