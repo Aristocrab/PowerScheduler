@@ -1,5 +1,6 @@
 import { AppShell, NavLink } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { useEffect } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { useSession } from '@/shared/auth/session'
 import { ChatWidget } from '@/features/chat/ChatWidget'
@@ -13,6 +14,30 @@ export function Shell() {
   const role = useSession((s) => s.role)
   const location = useLocation()
   const navigate = useNavigate()
+
+  // Sets the browser tab title to "Page name / PowerScheduler" for each route.
+  useEffect(() => {
+    const titleKeyByPath: Record<string, string> = {
+      '/': 'pageTitles.dashboard',
+      '/schedules': 'pageTitles.schedules',
+      '/calculations': 'pageTitles.calculations',
+      '/factors': 'pageTitles.factors',
+      '/algorithms': 'pageTitles.algorithms',
+      '/capacity': 'pageTitles.capacity',
+      '/regions': 'pageTitles.regions',
+      '/plugins': 'pageTitles.plugins',
+      '/users': 'pageTitles.users',
+      '/settings': 'pageTitles.settings',
+      '/login': 'pageTitles.login',
+    }
+    // Detail routes fall back to their list page title.
+    const key =
+      titleKeyByPath[location.pathname] ??
+      (location.pathname.startsWith('/schedules/') ? 'pageTitles.schedules' : null) ??
+      (location.pathname.startsWith('/regions/') ? 'pageTitles.regions' : null) ??
+      'pageTitles.dashboard'
+    document.title = t(key)
+  }, [location.pathname, t])
 
   return (
     <AppShell header={{ height: 56 }} navbar={{ width: SIDEBAR_WIDTH, breakpoint: 0 }} padding="md">
