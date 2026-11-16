@@ -568,3 +568,15 @@ body,
   border-radius: var(--mantine-radius-md);
   background: var(--ps-surface-2);
 }
+
+/* Map zoom buttons: no double-tap zoom delay, no grey tap flash, no press animation. */
+.ps-map-controls .mantine-ActionIcon-root {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: none;
+}
+
+.ps-map-controls .mantine-ActionIcon-root:active {
+  transform: none;
+}

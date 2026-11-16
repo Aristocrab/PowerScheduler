@@ -8,7 +8,7 @@ import type { RegionMap } from '@/shared/api/types'
 import { BANDS, darken, MAP_SEPARATOR, NO_DATA_FILL, regionColour, SELECTED_STROKE } from '../colour'
 import { joinRegions, normalizeRegionCode, outageLoadMw, outageShare, totalQueues } from '../regionCode'
 import { MAP_HEIGHT, MAP_WIDTH, SHAPES } from '../shapes'
-import { useMapZoom } from './useMapZoom'
+import { MAX_ZOOM, useMapZoom } from './useMapZoom'
 
 interface Props {
   regions: RegionMap[]
@@ -70,19 +70,18 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
       </svg>
 
       {isMobile && (
-      <Group gap={4} pos="absolute" top={8} right={8} wrap="nowrap">
-        {map.zoom > 1 && (
-          <ActionIcon variant="default" size="md" aria-label="1:1" onClick={map.reset}>
+        // The buttons stay in place (disabled while there is nothing to undo) so nothing appears or jumps as you zoom.
+        <Group gap={4} pos="absolute" top={8} right={8} wrap="nowrap" className="ps-map-controls">
+          <ActionIcon variant="default" size="md" aria-label="1:1" onClick={map.reset} disabled={map.zoom <= 1}>
             <IconZoomReset size={16} />
           </ActionIcon>
-        )}
-        <ActionIcon variant="default" size="md" aria-label="+" onClick={map.zoomIn}>
-          <IconPlus size={16} />
-        </ActionIcon>
-        <ActionIcon variant="default" size="md" aria-label="-" onClick={map.zoomOut} disabled={map.zoom <= 1}>
-          <IconMinus size={16} />
-        </ActionIcon>
-      </Group>
+          <ActionIcon variant="default" size="md" aria-label="+" onClick={map.zoomIn} disabled={map.zoom >= MAX_ZOOM}>
+            <IconPlus size={16} />
+          </ActionIcon>
+          <ActionIcon variant="default" size="md" aria-label="-" onClick={map.zoomOut} disabled={map.zoom <= 1}>
+            <IconMinus size={16} />
+          </ActionIcon>
+        </Group>
       )}
 
       {hovered && !isMobile && (

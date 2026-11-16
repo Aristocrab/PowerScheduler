@@ -8,7 +8,7 @@ interface View {
   k: number
 }
 
-const MAX_ZOOM = 8
+export const MAX_ZOOM = 8
 const DRAG_THRESHOLD_PX = 5
 const WHEEL_STEP = 1.0015
 
