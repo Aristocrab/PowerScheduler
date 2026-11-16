@@ -67,7 +67,7 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
         </Paper>
       )}
 
-      <Group gap={6} pos="absolute" bottom={8} left={8} align="center">
+      <Group gap={6} pos={{ base: 'static', sm: 'absolute' }} bottom={8} left={8} align="center" mt={{ base: 'xs', sm: 0 }}>
         <Text size="xs" c="dimmed">
           {t('dashboard.legend')}
         </Text>

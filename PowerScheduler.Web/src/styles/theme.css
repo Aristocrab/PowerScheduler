@@ -494,3 +494,33 @@ body,
     --drawer-size: 100% !important;
   }
 }
+
+/* ---------- mobile: timeline keeps its queue labels pinned while the track scrolls ---------- */
+
+@media (max-width: 48em) {
+  .ps-tl {
+    --tl-label: 110px;
+    --tl-bg: var(--mantine-color-white);
+  }
+
+  :root[data-mantine-color-scheme='dark'] .ps-tl {
+    --tl-bg: var(--ps-surface-1);
+  }
+
+  .ps-tl-label {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    padding-right: 8px;
+    background: var(--tl-bg);
+  }
+}
+
+/* ---------- mobile: queue rows in the region drawer wrap instead of overflowing ---------- */
+
+@media (max-width: 48em) {
+  .ps-pill {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+}
