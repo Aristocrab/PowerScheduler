@@ -561,3 +561,10 @@ body,
     min-height: 44px;
   }
 }
+
+/* Account block in the mobile sidebar: a soft pill like the other surfaces. */
+.ps-account {
+  padding: 10px 12px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--ps-surface-2);
+}

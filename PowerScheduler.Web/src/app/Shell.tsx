@@ -62,7 +62,7 @@ export function Shell() {
             />
           )
         })}
-        <Stack gap="xs" mt={40} hiddenFrom="sm">
+        <Stack gap="sm" mt={32} hiddenFrom="sm">
           <AccountControls stacked />
         </Stack>
       </AppShell.Navbar>

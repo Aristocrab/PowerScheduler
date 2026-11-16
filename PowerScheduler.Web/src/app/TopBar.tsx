@@ -1,6 +1,7 @@
 import {
   Burger,
   Button,
+  Divider,
   Group,
   Menu,
   SegmentedControl,
@@ -95,8 +96,7 @@ export function AccountControls({ stacked = false }: { stacked?: boolean }) {
 
   const language = (
     <SegmentedControl
-      size="xs"
-      fullWidth={stacked}
+      size={stacked ? 'sm' : 'xs'}
       value={i18n.language}
       onChange={(value) => setLocale(value as Locale)}
       data={[
@@ -110,18 +110,24 @@ export function AccountControls({ stacked = false }: { stacked?: boolean }) {
   if (stacked) {
     return (
       <>
-        {language}
+        <Divider />
+        <Group>{language}</Group>
         {username && role ? (
-          <Group justify="space-between" wrap="nowrap" px={4}>
-            <Text size="sm" fw={500} truncate>
-              {username}
-            </Text>
-            <Button variant="default" size="compact-sm" onClick={clear}>
+          <Group justify="space-between" wrap="nowrap" className="ps-account">
+            <div style={{ minWidth: 0 }}>
+              <Text size="sm" fw={600} truncate>
+                {username}
+              </Text>
+              <Text size="xs" c="dimmed">
+                {t(`topbar.role.${role}`)}
+              </Text>
+            </div>
+            <Button variant="default" size="xs" onClick={clear}>
               {t('topbar.logout')}
             </Button>
           </Group>
         ) : (
-          <Button component={Link} to="/login" size="compact-md" fullWidth>
+          <Button component={Link} to="/login" size="sm" w="fit-content">
             {t('topbar.login')}
           </Button>
         )}
