@@ -78,7 +78,7 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
                 {
                     Key = widget.Key,
                     Title = Name(widget.DisplayNames),
-                    Size = widget.Size == WidgetSize.Full ? "full" : "half",
+                    Size = widget.Size switch { WidgetSize.Full => "full", WidgetSize.Small => "small", _ => "half" },
                     PluginId = plugin.Id,
                     PluginName = new LocalizedNameResponse { Uk = plugin.Name.Uk, En = plugin.Name.En }
                 });

@@ -8,7 +8,7 @@ public sealed class WidgetDescriptorResponse
 
     public required LocalizedNameResponse Title { get; init; }
 
-    /// <summary>"half" or "full".</summary>
+    /// <summary>"half", "full" or "small" (a card in the row of key figures).</summary>
     public required string Size { get; init; }
 
     public required Guid PluginId { get; init; }

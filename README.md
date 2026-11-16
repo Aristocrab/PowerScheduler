@@ -437,7 +437,8 @@ public sealed class WeekendFactor : IScheduleFactor
 A plugin can add blocks to the dashboard and a settings card to the Settings page. It only **describes** them;
 the site draws them, so a plugin never ships markup or JavaScript.
 
-- `IDashboardWidget`: `Key`, `DisplayNames` (title), optional `Size` (`Half` or `Full`) and
+- `IDashboardWidget`: `Key`, `DisplayNames` (title), optional `Size` (`Half`, `Full`, or `Small`, a compact card in
+  the row of key figures for a single value) and
   `BuildAsync(WidgetContext, CancellationToken)`, which returns one of `StatWidgetContent` (a number with a
   caption), `TableWidgetContent`, `BarChartWidgetContent` or `TextWidgetContent`. `WidgetContext` has the
   language (`uk` or `en`), the time, a read-only snapshot of every region and its queues, the plugin's
@@ -450,8 +451,8 @@ the site draws them, so a plugin never ships markup or JavaScript.
   secrets are stored encrypted and never sent to the browser. Changing them rebuilds the schedules when the
   plugin has factors or algorithms. Values are kept when the plugin is switched off.
 - The built-in **Night hours** and **Weather** plugins use the same mechanism: night start and end hours, the
-  comfortable temperature and its extreme deviation, and a *Weather in Ukraine* widget (one value: the average
-  temperature over the regions and how it feels).
+  comfortable temperature and its extreme deviation, and a *Weather in Ukraine* card in the row of key figures (one value: the
+  average temperature over the regions and how it feels).
 - On the dashboard the **Widgets** button switches each widget (the built-in ones too) on and off. The choice is
   kept in the browser; a new widget appears switched on. The layout is fixed: built-in blocks first, then the
   plugin ones in order, one column on a phone.

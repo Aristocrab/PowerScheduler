@@ -16,7 +16,10 @@ public interface IDashboardWidget
     /// <summary>The title in every language of <see cref="PluginLanguages"/>.</summary>
     IReadOnlyDictionary<string, string> DisplayNames { get; }
 
-    /// <summary>How wide the widget is on a wide screen. On a phone every widget takes the full width.</summary>
+    /// <summary>
+    /// How the widget is laid out: half or the full width of the dashboard, or <see cref="WidgetSize.Small"/>, a compact card
+    /// in the row of key figures. On a phone every widget takes the full width.
+    /// </summary>
     WidgetSize Size => WidgetSize.Half;
 
     /// <summary>
@@ -29,7 +32,13 @@ public interface IDashboardWidget
 public enum WidgetSize
 {
     Half,
-    Full
+    Full,
+
+    /// <summary>
+    /// A compact card that sits in the row of key figures, like "queues without power". It is meant for
+    /// <see cref="StatWidgetContent"/>: the label is shown small, the value large and the hint under it.
+    /// </summary>
+    Small
 }
 
 public sealed class WidgetContext

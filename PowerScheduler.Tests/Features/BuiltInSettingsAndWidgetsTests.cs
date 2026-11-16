@@ -201,9 +201,15 @@ public sealed class BuiltInSettingsAndWidgetsTests
             TestContext.Current.CancellationToken);
 
         var stat = content.ShouldBeOfType<StatWidgetContent>();
-        stat.Label.ShouldBe("У середньому по регіонах");
+        stat.Label.ShouldBe("Погода в Україні");
         stat.Value.ShouldBe("+7 °C");
         stat.Hint.ShouldBe("Відчувається як +3 °C");
+    }
+
+    [Fact]
+    public void WeatherWidget_IsACardInTheRowOfKeyFigures()
+    {
+        WidgetWith(new FakeWeatherProvider()).Size.ShouldBe(WidgetSize.Small);
     }
 
     [Fact]
@@ -216,7 +222,7 @@ public sealed class BuiltInSettingsAndWidgetsTests
             TestContext.Current.CancellationToken);
 
         var stat = content.ShouldBeOfType<StatWidgetContent>();
-        stat.Label.ShouldBe("Average over the regions");
+        stat.Label.ShouldBe("Weather in Ukraine");
         stat.Value.ShouldBe("-7 °C");
         stat.Hint.ShouldBe("Feels like -11 °C");
     }

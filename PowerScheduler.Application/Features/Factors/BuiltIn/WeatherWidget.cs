@@ -8,7 +8,8 @@ using PowerScheduler.PluginContract;
 namespace PowerScheduler.Application.Features.Factors.BuiltIn;
 
 /// <summary>
-/// The weather in Ukraine right now as one value: the average temperature over the regions, and how it feels.
+/// The weather in Ukraine right now as one value, in the row of key figures: the average temperature over the regions,
+/// and how it feels.
 /// </summary>
 public sealed class WeatherWidget : IDashboardWidget
 {
@@ -31,7 +32,7 @@ public sealed class WeatherWidget : IDashboardWidget
         [PluginLanguages.English] = "Weather in Ukraine"
     };
 
-    public WidgetSize Size => WidgetSize.Half;
+    public WidgetSize Size => WidgetSize.Small;
 
     public async Task<WidgetContent> BuildAsync(WidgetContext context, CancellationToken cancellationToken)
     {
@@ -59,7 +60,7 @@ public sealed class WeatherWidget : IDashboardWidget
 
         return new StatWidgetContent
         {
-            Label = english ? "Average over the regions" : "У середньому по регіонах",
+            Label = english ? "Weather in Ukraine" : "Погода в Україні",
             Value = Format(readings.Average(reading => reading.TemperatureCelsius)),
             Hint = feels.Count == 0 ? null : (english ? "Feels like " : "Відчувається як ") + Format(feels.Average())
         };

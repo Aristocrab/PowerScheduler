@@ -34,7 +34,7 @@ public static class PluginAuthoringGuide
         - Weighted tolerance of a slot: sum over FactorScores of Weight * score.Tolerance for that SlotIndex.
 
         WIDGET (IDashboardWidget)
-        - A block on the dashboard. kind = "widget". string Key; IReadOnlyDictionary<string, string> DisplayNames (the title, both "uk" and "en"); optional WidgetSize Size (Half by default, or Full);
+        - A block on the dashboard. kind = "widget". string Key; IReadOnlyDictionary<string, string> DisplayNames (the title, both "uk" and "en"); optional WidgetSize Size (Half by default, Full, or Small: a compact card in the row of key figures, for a StatWidgetContent only, whose Label is shown as the card caption);
           Task<WidgetContent> BuildAsync(WidgetContext context, CancellationToken cancellationToken).
         - You only describe what to show; the site draws it. Return exactly one of: StatWidgetContent { Label, Value, Hint?, Tone (Normal, Good, Warning, Alert) } for one number; TableWidgetContent { Columns, Rows } (up to 10 columns and 50 rows, every row has a cell per column); BarChartWidgetContent { Bars = list of BarPoint { Label, Value }, Unit? } (up to 30 bars); TextWidgetContent { Text?, Items } (a paragraph and/or up to 30 list items). All texts are plain text, never markup.
         - WidgetContext: Language ("uk" or "en": write every text in it), Now (NodaTime Instant), Regions (IReadOnlyList<RegionSnapshot>: Code, Name in Ukrainian, NameEnglish (null if unknown), QueueCount, QueuesWithoutPowerNow, OutageLoadMw, Queues of QueueSnapshot { Number, Name, LoadMw, IsOutageNow, CurrentOutageEndsAt?, NextOutageStartsAt? }), Settings, Logger, Http (the same rules as in a factor).
