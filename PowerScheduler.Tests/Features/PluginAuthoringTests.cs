@@ -244,7 +244,7 @@ public sealed class PluginAuthoringTests
                 ["en"] = "Queue count"
             };
 
-            public WidgetSize Size => WidgetSize.Full;
+            public WidgetSize Size => WidgetSize.Small;
 
             public Task<WidgetContent> BuildAsync(WidgetContext context, CancellationToken cancellationToken)
             {
@@ -307,6 +307,30 @@ public sealed class PluginAuthoringTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task SmokeTest_RejectsAOneValueWidgetThatIsNotSmall()
+    {
+        var code = WidgetWithSettings.Replace("public WidgetSize Size => WidgetSize.Small;", "public WidgetSize Size => WidgetSize.Half;");
+
+        var outcome = await PluginSmokeTest.RunAsync(Compile(code).Assembly!, PluginKind.Widget, CancellationToken.None);
+
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Errors.ShouldContain(error => error.Contains("WidgetSize.Small", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SmokeTest_RejectsASmallWidgetThatIsNotOneValue()
+    {
+        var code = WidgetWithABrokenTable
+            .Replace("Rows = new[] { (IReadOnlyList<string>)new[] { \"only one cell\" } }", "Rows = new[] { (IReadOnlyList<string>)new[] { \"a\", \"b\" } }")
+            .Replace("public string Key => \"broken-table\";", "public string Key => \"small-table\"; public WidgetSize Size => WidgetSize.Small;");
+
+        var outcome = await PluginSmokeTest.RunAsync(Compile(code).Assembly!, PluginKind.Widget, CancellationToken.None);
+
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Errors.ShouldContain(error => error.Contains("only for a widget that shows one value", StringComparison.Ordinal));
     }
 
     [Fact]

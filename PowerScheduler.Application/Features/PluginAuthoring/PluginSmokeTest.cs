@@ -170,6 +170,18 @@ public static class PluginSmokeTest
             {
                 return Failed(exception.Message);
             }
+
+            // One value is a small card in the row of key figures; a table, bars or text is a block. Keep the two apart,
+            // so a widget never sits in the wrong place on the dashboard.
+            if (content is StatWidgetContent && widget.Size != WidgetSize.Small)
+            {
+                return Failed("A widget that shows one value (StatWidgetContent) must declare `public WidgetSize Size => WidgetSize.Small;`, so it sits in the row of key figures like the others.");
+            }
+
+            if (content is not StatWidgetContent && widget.Size == WidgetSize.Small)
+            {
+                return Failed("WidgetSize.Small is only for a widget that shows one value (StatWidgetContent). Use Half or Full for a table, bars or text.");
+            }
         }
 
         return new PluginSmokeTestOutcome { Key = widget.Key };
