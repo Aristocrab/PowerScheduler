@@ -603,15 +603,10 @@ body,
     grid-auto-flow: dense;
   }
 
-  .ps-dash-item[data-size='map'] {
-    grid-column: span 8;
-  }
-
+  /* Everything sits on the same two halves, so edges line up from row to row. */
+  .ps-dash-item[data-size='map'],
   .ps-dash-item[data-size='kpi'],
-  .ps-dash-item[data-size='chart'] {
-    grid-column: span 4;
-  }
-
+  .ps-dash-item[data-size='chart'],
   .ps-dash-item[data-size='half'] {
     grid-column: span 6;
   }
@@ -620,8 +615,14 @@ body,
     grid-column: span 12;
   }
 
+  /* The map reaches down to the bottom of the two blocks beside it, so the rows below start on one line. */
   .ps-dash-item[data-rows='2'] {
     grid-row: span 2;
+    align-self: stretch;
+  }
+
+  .ps-dash-item[data-rows='2'] > .mantine-Card-root {
+    height: 100%;
   }
 }
 
@@ -655,4 +656,12 @@ body,
 .ps-widget-list {
   margin: 0;
   padding-left: 18px;
+}
+
+/* A second quick tap on a button must not zoom the page. */
+button,
+a,
+label,
+[role='button'] {
+  touch-action: manipulation;
 }

@@ -231,7 +231,15 @@ function AiCard({ settings }: { settings: Settings }) {
           />
           <PasswordInput
             label={t('settings.aiApiKey')}
-            description={settings.aiApiKeyConfigured ? t('settings.keyConfigured') : t('settings.keyNotConfigured')}
+            description={
+              settings.aiApiKeyConfigured ? (
+                <Text span size="xs" c="green">
+                  {t('settings.keyConfigured')}
+                </Text>
+              ) : (
+                t('settings.keyNotConfigured')
+              )
+            }
             placeholder={settings.aiApiKeyConfigured ? t('settings.keyKeep') : ''}
             readOnly={!canEdit}
             autoComplete="new-password"
@@ -295,7 +303,6 @@ function ModelField({
       <TextInput
         label={t('settings.aiModel')}
         description={models.isError ? t('settings.modelsFailed') : t('settings.aiModelHint')}
-        placeholder="gpt-4o-mini"
         readOnly={readOnly}
         rightSection={models.isFetching ? <Loader size="xs" /> : undefined}
         {...inputProps}

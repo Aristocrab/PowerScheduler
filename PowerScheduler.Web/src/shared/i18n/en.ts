@@ -255,7 +255,7 @@ export const en: Translation = {
   settings: {
     readOnly: 'Only an administrator can change the AI connection.',
     aiModel: 'Model',
-    aiModelHint: 'For example gpt-4o-mini. The model must support function calling.',
+    aiModelHint: 'The model must support function calling.',
     modelsFailed: 'Could not load the model list; type the name by hand.',
     generation: 'Schedule generation',
     dailyTime: 'Daily generation time (Kyiv)',
