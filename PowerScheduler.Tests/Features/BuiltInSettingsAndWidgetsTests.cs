@@ -250,6 +250,33 @@ public sealed class BuiltInSettingsAndWidgetsTests
     }
 
     [Fact]
+    public void EveryRegionHasWeatherCoordinatesInTheShippedConfiguration()
+    {
+        // Without coordinates the weather provider returns nothing for a region, and the factor quietly stays neutral.
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "PowerScheduler.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        directory.ShouldNotBeNull();
+        using var document = System.Text.Json.JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(directory.FullName, "PowerScheduler.WebApi", "appsettings.json")));
+        var locations = document.RootElement.GetProperty("Weather").GetProperty("Locations")
+            .EnumerateObject()
+            .ToDictionary(property => property.Name, property => property.Value, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var region in PowerScheduler.Application.Features.Regions.DefaultRegionCatalog.All)
+        {
+            locations.ShouldContainKey(region.Code);
+            var latitude = locations[region.Code].GetProperty("Latitude").GetDouble();
+            var longitude = locations[region.Code].GetProperty("Longitude").GetDouble();
+            latitude.ShouldBeInRange(43.0, 53.0, region.Code);
+            longitude.ShouldBeInRange(21.0, 41.0, region.Code);
+        }
+    }
+
+    [Fact]
     public void RegionEnglishNames_FallBackToTheGivenName()
     {
         RegionEnglishNames.For("UA-46", "x").ShouldBe("Lviv Oblast");
