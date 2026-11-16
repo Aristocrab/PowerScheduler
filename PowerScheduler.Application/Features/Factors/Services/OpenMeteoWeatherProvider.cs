@@ -37,7 +37,7 @@ public sealed class OpenMeteoWeatherProvider : IWeatherProvider
         var url = string.Create(
             CultureInfo.InvariantCulture,
             $"v1/forecast?latitude={location.Latitude}&longitude={location.Longitude}" +
-            $"&hourly=temperature_2m&timezone=UTC" +
+            $"&hourly=temperature_2m,apparent_temperature&timezone=UTC" +
             $"&start_date={LocalDatePattern.Iso.Format(startDate)}&end_date={LocalDatePattern.Iso.Format(endDate)}");
 
         using var response = await _httpClient.GetAsync(url, cancellationToken);
@@ -58,6 +58,8 @@ public sealed class OpenMeteoWeatherProvider : IWeatherProvider
             return [];
         }
 
+        // Older answers and other services may not have it; then the "feels like" value is simply missing.
+        var hasApparent = hourly.TryGetProperty("apparent_temperature", out var apparent) && apparent.ValueKind == JsonValueKind.Array;
         var forecasts = new List<WeatherForecast>();
         var count = Math.Min(times.GetArrayLength(), temperatures.GetArrayLength());
 
@@ -73,7 +75,10 @@ public sealed class OpenMeteoWeatherProvider : IWeatherProvider
             forecasts.Add(new WeatherForecast
             {
                 Time = parsedTime.Value.InUtc().ToInstant(),
-                TemperatureCelsius = temperature.GetDouble()
+                TemperatureCelsius = temperature.GetDouble(),
+                ApparentTemperatureCelsius = hasApparent && i < apparent.GetArrayLength() && apparent[i].ValueKind == JsonValueKind.Number
+                    ? apparent[i].GetDouble()
+                    : null
             });
         }
 

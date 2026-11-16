@@ -146,6 +146,20 @@ public sealed class FactorsSliceTests
     }
 
     [Fact]
+    public void OpenMeteoParser_ReadsTheFeelsLikeTemperatureWhenThereIsOne()
+    {
+        const string json = """
+            {"hourly":{"time":["2026-01-03T00:00","2026-01-03T01:00"],
+            "temperature_2m":[-1.5,3.0],"apparent_temperature":[-5.0,null]}}
+            """;
+
+        var forecasts = OpenMeteoWeatherProvider.Parse(json);
+
+        forecasts[0].ApparentTemperatureCelsius.ShouldBe(-5.0);
+        forecasts[1].ApparentTemperatureCelsius.ShouldBeNull();
+    }
+
+    [Fact]
     public void OpenMeteoParser_ReturnsEmptyForUnexpectedPayload()
     {
         OpenMeteoWeatherProvider.Parse("{}").ShouldBeEmpty();

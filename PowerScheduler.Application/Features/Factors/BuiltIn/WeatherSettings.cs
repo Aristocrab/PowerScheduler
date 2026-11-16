@@ -2,12 +2,11 @@ using PowerScheduler.PluginContract;
 
 namespace PowerScheduler.Application.Features.Factors.BuiltIn;
 
-/// <summary>What temperature counts as comfortable, how fast tolerance falls away from it, and the weather widget size.</summary>
+/// <summary>What temperature counts as comfortable, and how fast tolerance falls away from it.</summary>
 public sealed class WeatherSettings : IPluginSettings
 {
     public const string ComfortKey = "comfort-temperature";
     public const string DeviationKey = "extreme-deviation";
-    public const string RowsKey = "widget-rows";
 
     public IReadOnlyList<SettingField> Fields { get; } =
     [
@@ -48,20 +47,6 @@ public sealed class WeatherSettings : IPluginSettings
             Default = "25",
             Min = 5,
             Max = 60
-        },
-        new SettingField
-        {
-            Key = RowsKey,
-            DisplayNames = new Dictionary<string, string>
-            {
-                [PluginLanguages.Ukrainian] = "Рядків у віджеті погоди",
-                [PluginLanguages.English] = "Rows in the weather widget"
-            },
-            Type = SettingFieldType.Number,
-            Required = true,
-            Default = "5",
-            Min = 1,
-            Max = 10
         }
     ];
 }

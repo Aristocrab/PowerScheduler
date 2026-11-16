@@ -191,38 +191,48 @@ public sealed class BuiltInSettingsAndWidgetsTests
     };
 
     [Fact]
-    public async Task WeatherWidget_ListsTheRegionsFurthestFromComfortFirst()
+    public async Task WeatherWidget_ShowsOneValue_TheAverageTemperatureAndHowItFeels()
     {
-        var widget = WidgetWith(new FakeWeatherProvider(("UA-46", 19.0), ("UA-30", -12.0), ("UA-51", 31.0)));
+        // every fake reading feels 4 degrees colder than the air
+        var widget = WidgetWith(new FakeWeatherProvider(("UA-46", 10.0), ("UA-30", 4.0), ("UA-51", 7.0)));
 
         var content = await widget.BuildAsync(
             WidgetContextFor("uk", null, Region("UA-46", "Львівська область"), Region("UA-30", "м. Київ"), Region("UA-51", "Одеська область")),
             TestContext.Current.CancellationToken);
 
-        var table = content.ShouldBeOfType<TableWidgetContent>();
-        table.Columns.ShouldBe(["Регіон", "Зараз"]);
-        table.Rows.Select(row => row[0]).ShouldBe(["м. Київ", "Одеська область", "Львівська область"]);
-        table.Rows[0][1].ShouldBe("-12 °C");
-        table.Rows[1][1].ShouldBe("+31 °C");
+        var stat = content.ShouldBeOfType<StatWidgetContent>();
+        stat.Label.ShouldBe("У середньому по регіонах");
+        stat.Value.ShouldBe("+7 °C");
+        stat.Hint.ShouldBe("Відчувається як +3 °C");
     }
 
     [Fact]
-    public async Task WeatherWidget_WritesEnglishNamesInEnglish_AndHonoursTheRowLimit()
+    public async Task WeatherWidget_WritesEnglish_AndShowsMinusForFrost()
     {
-        var widget = WidgetWith(new FakeWeatherProvider(("UA-46", 10.0), ("UA-30", 40.0), ("UA-51", -20.0)));
+        var widget = WidgetWith(new FakeWeatherProvider(("UA-46", -6.0), ("UA-30", -8.0)));
 
         var content = await widget.BuildAsync(
-            WidgetContextFor(
-                "en",
-                Settings((WeatherSettings.RowsKey, "2")),
-                Region("UA-46", "Львівська область"),
-                Region("UA-30", "м. Київ"),
-                Region("UA-51", "Одеська область")),
+            WidgetContextFor("en", null, Region("UA-46", "Львівська область"), Region("UA-30", "м. Київ")),
             TestContext.Current.CancellationToken);
 
-        var table = content.ShouldBeOfType<TableWidgetContent>();
-        table.Columns.ShouldBe(["Region", "Now"]);
-        table.Rows.Select(row => row[0]).ShouldBe(["Odesa Oblast", "Kyiv City"]);
+        var stat = content.ShouldBeOfType<StatWidgetContent>();
+        stat.Label.ShouldBe("Average over the regions");
+        stat.Value.ShouldBe("-7 °C");
+        stat.Hint.ShouldBe("Feels like -11 °C");
+    }
+
+    [Fact]
+    public async Task WeatherWidget_LeavesOutTheHintWhenThereIsNoFeelsLikeValue()
+    {
+        var widget = WidgetWith(new FakeWeatherProvider(("UA-46", 2.0)) { WithApparent = false });
+
+        var content = await widget.BuildAsync(
+            WidgetContextFor("uk", null, Region("UA-46", "Львівська область")),
+            TestContext.Current.CancellationToken);
+
+        var stat = content.ShouldBeOfType<StatWidgetContent>();
+        stat.Value.ShouldBe("+2 °C");
+        stat.Hint.ShouldBeNull();
     }
 
     [Fact]
@@ -246,7 +256,7 @@ public sealed class BuiltInSettingsAndWidgetsTests
             WidgetContextFor("uk", null, Region("UA-46", "Львівська область"), Region("UA-30", "м. Київ")),
             TestContext.Current.CancellationToken);
 
-        content.ShouldBeOfType<TableWidgetContent>().Rows.Select(row => row[0]).ShouldBe(["Львівська область"]);
+        content.ShouldBeOfType<StatWidgetContent>().Value.ShouldBe("+5 °C");
     }
 
     [Fact]
@@ -309,6 +319,9 @@ public sealed class BuiltInSettingsAndWidgetsTests
 
         public string? FailingCode { get; init; }
 
+        /// <summary>When true every reading also has a "feels like" value, 4 degrees below the air temperature.</summary>
+        public bool WithApparent { get; init; } = true;
+
         public Task<IReadOnlyList<WeatherForecast>> GetForecastAsync(string regionCode, Interval period, CancellationToken cancellationToken)
         {
             if (regionCode == FailingCode)
@@ -318,7 +331,12 @@ public sealed class BuiltInSettingsAndWidgetsTests
 
             IReadOnlyList<WeatherForecast> forecasts = _temperatures.TryGetValue(regionCode, out var celsius)
                 ? Enumerable.Range(0, 24)
-                    .Select(hour => new WeatherForecast { Time = Midnight.Plus(Duration.FromHours(hour)), TemperatureCelsius = celsius })
+                    .Select(hour => new WeatherForecast
+                    {
+                        Time = Midnight.Plus(Duration.FromHours(hour)),
+                        TemperatureCelsius = celsius,
+                        ApparentTemperatureCelsius = WithApparent ? celsius - 4 : null
+                    })
                     .ToList()
                 : [];
             return Task.FromResult(forecasts);

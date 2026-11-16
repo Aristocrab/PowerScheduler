@@ -3,18 +3,16 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NodaTime;
 using PowerScheduler.Application.Features.Factors.Interfaces;
-using PowerScheduler.Application.Features.Plugins;
 using PowerScheduler.PluginContract;
 
 namespace PowerScheduler.Application.Features.Factors.BuiltIn;
 
 /// <summary>
-/// The regions where the weather matters most right now: the ones whose temperature is furthest from the comfortable
-/// one (the same distance the weather factor works with).
+/// The weather in Ukraine right now as one value: the average temperature over the regions, and how it feels.
 /// </summary>
 public sealed class WeatherWidget : IDashboardWidget
 {
-    public const string WidgetKey = "weather-by-region";
+    public const string WidgetKey = "weather-ukraine";
 
     private static readonly Duration MaxForecastDistance = Duration.FromHours(3);
 
@@ -29,8 +27,8 @@ public sealed class WeatherWidget : IDashboardWidget
 
     public IReadOnlyDictionary<string, string> DisplayNames { get; } = new Dictionary<string, string>
     {
-        [PluginLanguages.Ukrainian] = "Погода по регіонах",
-        [PluginLanguages.English] = "Weather by region"
+        [PluginLanguages.Ukrainian] = "Погода в Україні",
+        [PluginLanguages.English] = "Weather in Ukraine"
     };
 
     public WidgetSize Size => WidgetSize.Half;
@@ -38,8 +36,6 @@ public sealed class WeatherWidget : IDashboardWidget
     public async Task<WidgetContent> BuildAsync(WidgetContext context, CancellationToken cancellationToken)
     {
         var english = context.Language == PluginLanguages.English;
-        var comfort = context.Settings.GetNumber(WeatherSettings.ComfortKey) ?? WeatherFactor.ComfortTemperatureCelsius;
-        var rows = (int)Math.Clamp(context.Settings.GetNumber(WeatherSettings.RowsKey) ?? 5, 1, 10);
 
         // The provider keeps its answers for half an hour, so this is a handful of real requests at most.
         using var scope = _scopes.CreateScope();
@@ -47,10 +43,11 @@ public sealed class WeatherWidget : IDashboardWidget
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger($"Plugin.{WidgetKey}");
         var period = new Interval(context.Now, context.Now + Duration.FromHours(3));
 
-        var readings = await Task.WhenAll(context.Regions.Select(region => ReadAsync(provider, logger, region, period, context.Now, cancellationToken)));
-        var known = readings.OfType<(RegionSnapshot Region, double Temperature)>().ToList();
+        var readings = (await Task.WhenAll(context.Regions.Select(region => ReadAsync(provider, logger, region, period, context.Now, cancellationToken))))
+            .OfType<WeatherForecast>()
+            .ToList();
 
-        if (known.Count == 0)
+        if (readings.Count == 0)
         {
             return new TextWidgetContent
             {
@@ -58,25 +55,20 @@ public sealed class WeatherWidget : IDashboardWidget
             };
         }
 
-        var table = known
-            .OrderByDescending(reading => Math.Abs(reading.Temperature - comfort))
-            .ThenBy(reading => reading.Region.Name, StringComparer.Ordinal)
-            .Take(rows)
-            .Select(reading => (IReadOnlyList<string>)
-            [
-                english ? reading.Region.NameEnglish ?? reading.Region.Name : reading.Region.Name,
-                reading.Temperature.ToString("+0.#;-0.#;0", CultureInfo.InvariantCulture) + " °C"
-            ])
-            .ToList();
+        var feels = readings.Where(reading => reading.ApparentTemperatureCelsius is not null).Select(reading => reading.ApparentTemperatureCelsius ?? 0).ToList();
 
-        return new TableWidgetContent
+        return new StatWidgetContent
         {
-            Columns = english ? ["Region", "Now"] : ["Регіон", "Зараз"],
-            Rows = table
+            Label = english ? "Average over the regions" : "У середньому по регіонах",
+            Value = Format(readings.Average(reading => reading.TemperatureCelsius)),
+            Hint = feels.Count == 0 ? null : (english ? "Feels like " : "Відчувається як ") + Format(feels.Average())
         };
     }
 
-    private static async Task<(RegionSnapshot Region, double Temperature)?> ReadAsync(
+    private static string Format(double celsius) =>
+        Math.Round(celsius).ToString("+0;-0;0", CultureInfo.InvariantCulture) + " °C";
+
+    private static async Task<WeatherForecast?> ReadAsync(
         IWeatherProvider provider,
         ILogger logger,
         RegionSnapshot region,
@@ -88,9 +80,7 @@ public sealed class WeatherWidget : IDashboardWidget
         {
             var forecasts = await provider.GetForecastAsync(region.Code, period, cancellationToken);
             var nearest = forecasts.MinBy(forecast => SlotTime.Distance(forecast.Time, now));
-            return nearest is not null && SlotTime.Distance(nearest.Time, now) <= MaxForecastDistance
-                ? (region, nearest.TemperatureCelsius)
-                : null;
+            return nearest is not null && SlotTime.Distance(nearest.Time, now) <= MaxForecastDistance ? nearest : null;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException
                                               && !cancellationToken.IsCancellationRequested)
