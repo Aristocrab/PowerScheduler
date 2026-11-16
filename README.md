@@ -294,10 +294,11 @@ erDiagram
 | `Plugin` | The factors and solvers it provides, by key; built-ins are plugins too |
 | `ScheduleCalculationJob` | One generator run for one region: status, result, warnings, error |
 | `SchedulerSettings` | The single settings row: schedule, solver, AI connection |
+| `PluginSettingValue` | One value of a plugin setting (secrets encrypted) |
 | `User` | `RefreshToken`s |
 
 Enums: `ConsumerPriority` (Low, Normal, High, Critical), `CalculationStatus` (Pending, Running, Succeeded,
-Failed), `UserRole` (Moderator, Admin), `PluginKind` (Factor, Solver).
+Failed), `UserRole` (Moderator, Admin), `PluginKind` (Factor, Solver, Widget).
 
 Rules:
 
@@ -366,7 +367,8 @@ evaluated.
 ## Plugins
 
 A plugin is a .NET DLL that references `PowerScheduler.PluginContract` and contains public classes with a
-**public parameterless constructor** implementing `IScheduleFactor` and/or `IScheduleSolver`.
+**public parameterless constructor** implementing `IScheduleFactor`, `IScheduleSolver`, `IDashboardWidget` and/or
+`IPluginSettings` (any mix).
 
 ### The contract
 
@@ -394,6 +396,7 @@ public interface IScheduleSolver
 | `SchedulingProblem` | Region data, `CapacityMw`, `TotalLoadMw`, `RequiredOutageLoadMw`, `Slots`, `Queues`, `FactorScores` (with weights), `AllowCriticalCuts` |
 | `QueueDescriptor` | `QueueId`, `GridSectorId`, `Number`, `PriorityLevel`, `LoadMw` |
 | `SchedulingSolution` | `Assignments` (`QueueId`, `SlotIndex`) and `Warnings` |
+| `PluginSettings` | The values an admin set for the plugin: `GetString`, `GetNumber`, `GetBool`; also in `FactorContext.Settings` and `SchedulingProblem.Settings` |
 
 ### Example: a weekend factor
 
@@ -428,6 +431,29 @@ public sealed class WeekendFactor : IScheduleFactor
     }
 }
 ```
+
+### Dashboard widgets and settings
+
+A plugin can add blocks to the dashboard and a settings card to the Settings page. It only **describes** them;
+the site draws them, so a plugin never ships markup or JavaScript.
+
+- `IDashboardWidget`: `Key`, `DisplayNames` (title), optional `Size` (`Half` or `Full`) and
+  `BuildAsync(WidgetContext, CancellationToken)`, which returns one of `StatWidgetContent` (a number with a
+  caption), `TableWidgetContent`, `BarChartWidgetContent` or `TextWidgetContent`. `WidgetContext` has the
+  language (`uk` or `en`), the time, a read-only snapshot of every region and its queues, the plugin's
+  `Settings`, a `Logger` and the guarded `Http`.
+- The server caches a widget for 60 seconds and cuts a build off after 5 seconds; a widget that throws or is
+  too slow shows "Widget unavailable" and does not affect the others. Table, bar and text sizes are limited.
+  Widgets are open to everyone, like the dashboard.
+- `IPluginSettings`: a list of `SettingField` (`Text`, `Number` with min and max, `Toggle`, `Select`,
+  `Secret`), with names in both languages. Only an admin can change the values, staff can read them, and
+  secrets are stored encrypted and never sent to the browser. Changing them rebuilds the schedules when the
+  plugin has factors or algorithms. Values are kept when the plugin is switched off.
+- On the dashboard the **Widgets** button switches each widget (the built-in ones too) on and off. The choice is
+  kept in the browser; a new widget appears switched on. The layout is fixed: built-in blocks first, then the
+  plugin ones in order, one column on a phone.
+- The chat can write widgets and settings too (`kind` `widget`); the test run builds the widget once per language
+  on made-up data and checks what it returns.
 
 ### Loading and lifecycle
 
