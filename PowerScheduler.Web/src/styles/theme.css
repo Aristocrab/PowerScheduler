@@ -577,6 +577,9 @@ body,
   transition: none;
 }
 
-.ps-map-controls .mantine-ActionIcon-root:active {
+.ps-map-controls .mantine-ActionIcon-root:hover:not(:disabled),
+.ps-map-controls .mantine-ActionIcon-root:active:not(:disabled) {
+  /* the theme's hover colour is nearly transparent: keep the solid button background while pressed */
+  background: var(--mantine-color-default);
   transform: none;
 }
