@@ -248,7 +248,6 @@ export const en: Translation = {
   widgets: {
     button: 'Widgets',
     map: 'Map',
-    kpi: 'Key figures',
     allHidden: 'All widgets are switched off. Switch on the ones you need with the “Widgets” button.',
     unavailable: 'Widget unavailable',
   },

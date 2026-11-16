@@ -18,7 +18,8 @@ import { TopRegionsChart } from './TopRegionsChart'
 import { UkraineMap } from './UkraineMap'
 
 /** The widgets that ship with the site; they are switched on and off like the ones plugins add. */
-const BUILT_IN = ['builtin:map', 'builtin:kpi', 'builtin:top-regions'] as const
+const KPI_KEYS = ['builtin:kpi-without-power', 'builtin:kpi-regions', 'builtin:kpi-queues'] as const
+const BUILT_IN = ['builtin:map', ...KPI_KEYS, 'builtin:top-regions'] as const
 
 export function DashboardPage() {
   const { t, i18n } = useTranslation()
@@ -41,7 +42,9 @@ export function DashboardPage() {
   const plugin = pluginWidgets.data ?? []
   const pickerItems: PickerItem[] = [
     { key: 'builtin:map', label: t('widgets.map') },
-    { key: 'builtin:kpi', label: t('widgets.kpi') },
+    { key: 'builtin:kpi-without-power', label: t('dashboard.queuesWithoutPower') },
+    { key: 'builtin:kpi-regions', label: t('dashboard.regions') },
+    { key: 'builtin:kpi-queues', label: t('dashboard.queues') },
     { key: 'builtin:top-regions', label: t('dashboard.topRegions') },
     ...plugin.map((widget) => ({
       key: widget.key,
@@ -50,6 +53,7 @@ export function DashboardPage() {
     })),
   ]
   const visiblePlugin = plugin.filter((widget) => shown(widget.key))
+  const anyKpi = KPI_KEYS.some(shown)
   const nothingShown = BUILT_IN.every((key) => !shown(key)) && visiblePlugin.length === 0
 
   return (
@@ -69,7 +73,7 @@ export function DashboardPage() {
       <div className="ps-dash">
         {shown('builtin:map') && (
           // the map spans the rows of the two widgets next to it, when both are there
-          <div className="ps-dash-item" data-size="map" data-rows={shown('builtin:kpi') && shown('builtin:top-regions') ? 2 : 1}>
+          <div className="ps-dash-item" data-size="map" data-rows={anyKpi && shown('builtin:top-regions') ? 2 : 1}>
             <Card withBorder p="md">
               <QueryState query={regions}>
                 {(items) =>
@@ -86,14 +90,16 @@ export function DashboardPage() {
           </div>
         )}
 
-        {shown('builtin:kpi') && (
+        {anyKpi && (
           <div className="ps-dash-item" data-size="kpi">
             <QueryState query={overview}>
               {(data) => (
                 <Group grow gap="xs" wrap="nowrap" align="stretch">
-                  <Kpi label={t('dashboard.queuesWithoutPower')} value={data.queuesWithoutPowerNow} accent />
-                  <Kpi label={t('dashboard.regions')} value={data.regionCount} />
-                  <Kpi label={t('dashboard.queues')} value={data.consumerQueueCount} />
+                  {shown('builtin:kpi-without-power') && (
+                    <Kpi label={t('dashboard.queuesWithoutPower')} value={data.queuesWithoutPowerNow} accent />
+                  )}
+                  {shown('builtin:kpi-regions') && <Kpi label={t('dashboard.regions')} value={data.regionCount} />}
+                  {shown('builtin:kpi-queues') && <Kpi label={t('dashboard.queues')} value={data.consumerQueueCount} />}
                 </Group>
               )}
             </QueryState>

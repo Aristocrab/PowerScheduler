@@ -1,11 +1,14 @@
 import { create } from 'zustand'
 
 const STORAGE_KEY = 'ps.hiddenWidgets'
+const KPI_KEYS = ['builtin:kpi-without-power', 'builtin:kpi-regions', 'builtin:kpi-queues']
 
 function read(): string[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
-    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string') : []
+    const keys = Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string') : []
+    // the key figures used to be one widget; whoever switched it off has all three off
+    return keys.flatMap((key) => (key === 'builtin:kpi' ? KPI_KEYS : [key]))
   } catch {
     return []
   }
