@@ -1,5 +1,5 @@
 import { useMediaQuery } from '@mantine/hooks'
-import { Center, Group, Pagination, Table, Text } from '@mantine/core'
+import { Group, Pagination, Table, Text } from '@mantine/core'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -42,9 +42,9 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appen
           <>
             {pager && <div style={{ margin: 'calc(var(--mantine-spacing-sm) / 2) 0' }}>{pager}</div>}
             {data.items.length === 0 && !appendRow ? (
-              <Center py="xl">
-                <Text c="dimmed">{t('common.empty')}</Text>
-              </Center>
+              <Text c="dimmed" py="xl">
+                {t('common.empty')}
+              </Text>
             ) : (
               <Table.ScrollContainer minWidth={420}>
                 <Table highlightOnHover withRowBorders={false} verticalSpacing="sm">

@@ -99,6 +99,10 @@ h2.mantine-Title-root {
 .mantine-Table-table {
   --table-border-color: transparent;
 }
+.mantine-Table-th,
+.mantine-Table-td {
+  text-align: left;
+}
 .mantine-Table-th {
   font-size: var(--mantine-font-size-xs);
   font-weight: 500;
