@@ -1,11 +1,6 @@
 import { Box, Table, Text } from '@mantine/core'
 import type { WidgetContent } from '@/shared/api/types'
-
-const TONE_COLOUR: Record<string, string | undefined> = {
-  good: 'green',
-  warning: 'yellow',
-  alert: 'azure',
-}
+import { toneColour } from './tone'
 
 /** Draws what a plugin widget returned. A plugin only picks one of these shapes; it cannot send markup. */
 export function WidgetContentView({ content }: { content: WidgetContent }) {
@@ -16,7 +11,7 @@ export function WidgetContentView({ content }: { content: WidgetContent }) {
           <Text size="xs" c="dimmed">
             {content.label}
           </Text>
-          <Text className="ps-kpi-value" c={TONE_COLOUR[content.tone ?? 'normal']}>
+          <Text className="ps-kpi-value" c={toneColour(content.tone)}>
             {content.value}
           </Text>
           {content.hint && (

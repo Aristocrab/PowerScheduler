@@ -200,7 +200,8 @@ export interface User {
 export interface WidgetDescriptor {
   key: string
   title: LocalizedName
-  size: 'half' | 'full'
+  /** `small` is a compact card in the row of key figures. */
+  size: 'half' | 'full' | 'small'
   pluginId: string
   pluginName: LocalizedName
 }

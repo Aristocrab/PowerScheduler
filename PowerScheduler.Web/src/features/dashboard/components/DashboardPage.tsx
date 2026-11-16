@@ -7,6 +7,8 @@ import { localName } from '@/shared/i18n/localName'
 import { useHiddenWidgets } from '@/features/widgets/hiddenWidgets'
 import { useWidgetList } from '@/features/widgets/api'
 import { PluginWidgetCard } from '@/features/widgets/PluginWidgetCard'
+import { KpiCard } from './KpiCard'
+import { SmallWidgetCard } from '@/features/widgets/SmallWidgetCard'
 import { WidgetPickerButton, WidgetPickerPanel, type PickerItem } from '@/features/widgets/WidgetPicker'
 import type { RegionMap } from '@/shared/api/types'
 import { QueryState } from '@/shared/ui/QueryState'
@@ -53,7 +55,11 @@ export function DashboardPage() {
     })),
   ]
   const visiblePlugin = plugin.filter((widget) => shown(widget.key))
-  const anyKpi = KPI_KEYS.some(shown)
+  // small plugin widgets sit in the row of key figures; the others are blocks of their own
+  const smallPlugin = visiblePlugin.filter((widget) => widget.size === 'small')
+  const blockPlugin = visiblePlugin.filter((widget) => widget.size !== 'small')
+  const kpiCount = KPI_KEYS.filter(shown).length + smallPlugin.length
+  const anyKpi = kpiCount > 0
   const nothingShown = BUILT_IN.every((key) => !shown(key)) && visiblePlugin.length === 0
 
   return (
@@ -94,13 +100,21 @@ export function DashboardPage() {
           <div className="ps-dash-item" data-size="kpi">
             <QueryState query={overview}>
               {(data) => (
-                <Group grow gap="xs" wrap="nowrap" align="stretch">
+                // up to three across on a phone, then two by two; as many as fit on a wide screen
+                <div className="ps-kpis" style={{ ['--kpi-cols' as string]: kpiCount <= 3 ? kpiCount : 2 }}>
                   {shown('builtin:kpi-without-power') && (
-                    <Kpi label={t('dashboard.queuesWithoutPower')} value={data.queuesWithoutPowerNow} accent />
+                    <KpiCard
+                      label={t('dashboard.queuesWithoutPower')}
+                      value={data.queuesWithoutPowerNow}
+                      colour={data.queuesWithoutPowerNow > 0 ? 'azure' : undefined}
+                    />
                   )}
-                  {shown('builtin:kpi-regions') && <Kpi label={t('dashboard.regions')} value={data.regionCount} />}
-                  {shown('builtin:kpi-queues') && <Kpi label={t('dashboard.queues')} value={data.consumerQueueCount} />}
-                </Group>
+                  {shown('builtin:kpi-regions') && <KpiCard label={t('dashboard.regions')} value={data.regionCount} />}
+                  {shown('builtin:kpi-queues') && <KpiCard label={t('dashboard.queues')} value={data.consumerQueueCount} />}
+                  {smallPlugin.map((widget) => (
+                    <SmallWidgetCard key={widget.key} widget={widget} />
+                  ))}
+                </div>
               )}
             </QueryState>
           </div>
@@ -117,7 +131,7 @@ export function DashboardPage() {
           </div>
         )}
 
-        {visiblePlugin.map((widget) => (
+        {blockPlugin.map((widget) => (
           <div key={widget.key} className="ps-dash-item" data-size={widget.size}>
             <PluginWidgetCard widget={widget} />
           </div>
@@ -151,20 +165,5 @@ function MapSection({
       )}
       <RegionDrawer region={selected} onClose={() => onSelect(null)} />
     </>
-  )
-}
-
-function Kpi({ label, value, accent = false }: { label: string; value: number; accent?: boolean }) {
-  return (
-    // The cards share one row height; the number is pinned to the bottom so the numbers line up
-    // whatever the length of the label above them.
-    <Card withBorder p="md" miw={96} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
-      <Text size="xs" c="dimmed">
-        {label}
-      </Text>
-      <Text className="ps-kpi-value" c={accent && value > 0 ? 'azure' : undefined}>
-        {value}
-      </Text>
-    </Card>
   )
 }

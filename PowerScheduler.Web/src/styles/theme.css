@@ -665,3 +665,21 @@ label,
 [role='button'] {
   touch-action: manipulation;
 }
+
+/* The row of key figures: equal cards, three across on a phone (two by two when there are more), as many as fit on a wide screen. */
+.ps-kpis {
+  display: grid;
+  grid-template-columns: repeat(var(--kpi-cols, 3), minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs);
+  align-items: stretch;
+}
+
+@media (min-width: 48em) {
+  .ps-kpis {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  }
+}
+
+.ps-kpi-value {
+  white-space: nowrap;
+}
