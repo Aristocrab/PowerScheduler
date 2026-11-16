@@ -1,6 +1,5 @@
 using PowerScheduler.Application.Common;
 using PowerScheduler.Application.Features.Plugins.Interfaces;
-using PowerScheduler.Domain.Entities.Shared;
 using PowerScheduler.Application.Database;
 using PowerScheduler.Application.Features.Algorithms.Dtos;
 using PowerScheduler.Application.Features.Generation.Services;

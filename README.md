@@ -349,10 +349,10 @@ A factor returns a **tolerance** per slot from 0 (an outage here hurts) to 1 (an
 
 | Key | Idea | Default weight |
 | :--- | :--- | :--- |
-| `weather` | Forecast temperature (Open-Meteo, cached): the further from 20 °C, the lower the tolerance. Neutral 0.5 when no forecast is available | 0.4 |
+| `weather` | Forecast temperature (Open-Meteo, cached): the further from the comfortable temperature (20 °C by default, a setting), the lower the tolerance. Neutral 0.5 when no forecast is available | 0.4 |
 | `public-holidays` | Ukrainian public holidays (built into the code) | 0.6 |
 | `day-type` | Weekends tolerate outages better than workdays | 0.5 |
-| `night-hours` | 22:00 to 06:00 tolerates outages better | 0.8 |
+| `night-hours` | The night (22:00 to 06:00 by default, a setting) tolerates outages better | 0.8 |
 
 Weights are stored in the database and edited by moderators. A factor with weight 0 or switched off is not
 evaluated.
@@ -463,6 +463,8 @@ the site draws them, so a plugin never ships markup or JavaScript.
 - Upload a DLL (and its dependencies) in the Plugins page, or drop it into `Plugins:Folder`. Files are scanned
   at startup and on upload; **no restart** is needed.
 - Each plugin loads into its own `AssemblyLoadContext`, so it can be unloaded on delete.
+- The built-in plugins are entries in the same registry (marked `IsBuiltIn`, no DLL): they claim their keys first,
+  can be switched off like any other and use the same settings and widgets.
 - Names are required in Ukrainian and English, both on the types (`DisplayNames`) and on the assembly
   (`[assembly: PluginDisplayName("укр", "eng")]`). A plugin missing any of them is not loaded and its card
   says why.
