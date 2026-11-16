@@ -15,18 +15,15 @@ namespace PowerScheduler.Application.Features.Factors.Services;
 public sealed class FactorsService : IFactorsService
 {
     private readonly AppDbContext _db;
-    private readonly IEnumerable<IScheduleFactor> _builtInFactors;
     private readonly IPluginRegistry _pluginRegistry;
     private readonly IScheduleGenerationService _generation;
 
     public FactorsService(
         AppDbContext db,
-        IEnumerable<IScheduleFactor> registeredFactors,
         IPluginRegistry pluginRegistry,
         IScheduleGenerationService generation)
     {
         _db = db;
-        _builtInFactors = registeredFactors;
         _pluginRegistry = pluginRegistry;
         _generation = generation;
     }
@@ -108,7 +105,7 @@ public sealed class FactorsService : IFactorsService
 
     public async Task<int> SyncRegisteredFactorsAsync(CancellationToken cancellationToken)
     {
-        var registered = _builtInFactors.Concat(_pluginRegistry.Factors).ToList();
+        var registered = _pluginRegistry.Factors.ToList();
         var duplicate = registered.GroupBy(f => f.Key).FirstOrDefault(g => g.Count() > 1);
         if (duplicate is not null)
         {

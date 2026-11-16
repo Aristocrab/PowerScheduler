@@ -14,9 +14,9 @@ public static class SolverServiceCollectionExtensions
             throw new ArgumentException("Solver key must be lowercase kebab-case.", nameof(key));
         }
 
-        services.AddScoped<TSolver>();
-        services.AddScoped<IScheduleSolver>(provider => provider.GetRequiredService<TSolver>());
-        services.AddKeyedScoped<IScheduleSolver>(key, (provider, _) => provider.GetRequiredService<TSolver>());
+        services.AddSingleton<TSolver>();
+        services.AddSingleton<IScheduleSolver>(provider => provider.GetRequiredService<TSolver>());
+        services.AddKeyedSingleton<IScheduleSolver>(key, (provider, _) => provider.GetRequiredService<TSolver>());
         return services;
     }
 

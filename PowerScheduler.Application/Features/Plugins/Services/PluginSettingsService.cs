@@ -20,22 +20,19 @@ public sealed class PluginSettingsService : IPluginSettingsService
     private readonly ISecretProtector _secrets;
     private readonly IScheduleGenerationService _generation;
     private readonly IMemoryCache _cache;
-    private readonly IReadOnlyList<BuiltInPluginExtension> _builtIns;
 
     public PluginSettingsService(
         AppDbContext db,
         IPluginRegistry registry,
         ISecretProtector secrets,
         IScheduleGenerationService generation,
-        IMemoryCache cache,
-        IEnumerable<BuiltInPluginExtension> builtIns)
+        IMemoryCache cache)
     {
         _db = db;
         _registry = registry;
         _secrets = secrets;
         _generation = generation;
         _cache = cache;
-        _builtIns = [.. builtIns];
     }
 
     public async Task<IReadOnlyList<PluginSettingsSectionResponse>> GetSectionsAsync(CancellationToken cancellationToken)
@@ -157,36 +154,16 @@ public sealed class PluginSettingsService : IPluginSettingsService
             ? Task.FromResult(PluginSettings.Empty)
             : ReadValuesAsync(plugin.SettingsProvider, plugin.FileName, cancellationToken);
 
-    public Task<PluginSettings> GetValuesForBuiltInAsync(string pluginKey, CancellationToken cancellationToken)
-    {
-        var settings = _builtIns.FirstOrDefault(extension => extension.PluginKey == pluginKey)?.Settings;
-        return settings is null
-            ? Task.FromResult(PluginSettings.Empty)
-            : ReadValuesAsync(settings, Plugin.BuiltInFilePrefix + pluginKey, cancellationToken);
-    }
-
     public Task<PluginSettings> GetValuesForFactorAsync(string factorKey, CancellationToken cancellationToken)
     {
         var owner = _registry.Plugins.FirstOrDefault(p => p.Factors.Any(f => f.Key == factorKey));
-        if (owner is not null)
-        {
-            return GetValuesAsync(owner, cancellationToken);
-        }
-
-        var builtIn = BuiltInPluginCatalog.All.FirstOrDefault(descriptor => descriptor.FactorKeys.Contains(factorKey));
-        return builtIn is null ? Task.FromResult(PluginSettings.Empty) : GetValuesForBuiltInAsync(builtIn.Key, cancellationToken);
+        return owner is null ? Task.FromResult(PluginSettings.Empty) : GetValuesAsync(owner, cancellationToken);
     }
 
     public Task<PluginSettings> GetValuesForSolverAsync(string solverKey, CancellationToken cancellationToken)
     {
         var owner = _registry.Plugins.FirstOrDefault(p => p.Solvers.Any(s => s.Key == solverKey));
-        if (owner is not null)
-        {
-            return GetValuesAsync(owner, cancellationToken);
-        }
-
-        var builtIn = BuiltInPluginCatalog.All.FirstOrDefault(descriptor => descriptor.SolverKeys.Contains(solverKey));
-        return builtIn is null ? Task.FromResult(PluginSettings.Empty) : GetValuesForBuiltInAsync(builtIn.Key, cancellationToken);
+        return owner is null ? Task.FromResult(PluginSettings.Empty) : GetValuesAsync(owner, cancellationToken);
     }
 
     /// <summary>The declared defaults overlaid with what an administrator set for the plugin stored under <paramref name="fileName"/>.</summary>
@@ -228,15 +205,9 @@ public sealed class PluginSettingsService : IPluginSettingsService
         return new PluginSettings(values);
     }
 
-    /// <summary>The settings the plugin declares: from its class when it is built in, from its DLL otherwise.</summary>
-    private IPluginSettings? DeclarationOf(Plugin plugin) =>
-        plugin.IsBuiltIn ? BuiltInOf(plugin)?.Settings : FindLoaded(plugin.FileName)?.SettingsProvider;
+    private IPluginSettings? DeclarationOf(Plugin plugin) => FindLoaded(plugin.FileName)?.SettingsProvider;
 
-    private IReadOnlyList<IDashboardWidget> WidgetsOf(Plugin plugin) =>
-        plugin.IsBuiltIn ? BuiltInOf(plugin)?.Widgets ?? [] : FindLoaded(plugin.FileName)?.Widgets ?? [];
-
-    private BuiltInPluginExtension? BuiltInOf(Plugin plugin) =>
-        _builtIns.FirstOrDefault(extension => plugin.FileName == Plugin.BuiltInFilePrefix + extension.PluginKey);
+    private IReadOnlyList<IDashboardWidget> WidgetsOf(Plugin plugin) => FindLoaded(plugin.FileName)?.Widgets ?? [];
 
     private LoadedPlugin? FindLoaded(string fileName) =>
         _registry.Plugins.FirstOrDefault(p => string.Equals(p.FileName, fileName, StringComparison.OrdinalIgnoreCase));

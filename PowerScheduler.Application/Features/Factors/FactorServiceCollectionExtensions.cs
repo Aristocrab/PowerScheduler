@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using PowerScheduler.Application.Features.Factors.BuiltIn;
-using PowerScheduler.Application.Features.Plugins;
 using PowerScheduler.PluginContract;
 
 namespace PowerScheduler.Application.Features.Factors;
@@ -15,21 +14,14 @@ public static class FactorServiceCollectionExtensions
             throw new ArgumentException("Factor key must be lowercase kebab-case.", nameof(key));
         }
 
-        services.AddScoped<TFactor>();
-        services.AddScoped<IScheduleFactor>(provider => provider.GetRequiredService<TFactor>());
-        services.AddKeyedScoped<IScheduleFactor>(key, (provider, _) => provider.GetRequiredService<TFactor>());
+        services.AddSingleton<TFactor>();
+        services.AddSingleton<IScheduleFactor>(provider => provider.GetRequiredService<TFactor>());
+        services.AddKeyedSingleton<IScheduleFactor>(key, (provider, _) => provider.GetRequiredService<TFactor>());
         return services;
     }
 
     public static IServiceCollection AddBuiltInFactors(this IServiceCollection services)
     {
-        // The settings and the widget of the built-in plugins go with them, matched by the plugin key.
-        services.AddSingleton(new BuiltInPluginExtension(NightHoursFactor.FactorKey, new NightHoursSettings(), []));
-        services.AddSingleton(provider => new BuiltInPluginExtension(
-            WeatherFactor.FactorKey,
-            new WeatherSettings(),
-            [new WeatherWidget(provider.GetRequiredService<IServiceScopeFactory>())]));
-
         return services
             .AddScheduleFactor<WeatherFactor>(WeatherFactor.FactorKey)
             .AddScheduleFactor<PublicHolidaysFactor>(PublicHolidaysFactor.FactorKey)

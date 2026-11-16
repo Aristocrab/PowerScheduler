@@ -79,7 +79,7 @@ public sealed class CompositionTests
         resolver.GetRequiredService<IPluginAvailabilityService>().ShouldBeOfType<PluginAvailabilityService>();
         resolver.GetRequiredService<IOverviewService>().ShouldBeOfType<OverviewService>();
         resolver.GetRequiredService<IFactorsService>().ShouldBeOfType<FactorsService>();
-        resolver.GetRequiredService<IPluginRegistry>().Plugins.ShouldBeEmpty();
+        resolver.GetRequiredService<IPluginRegistry>().Plugins.ShouldAllBe(plugin => plugin.IsBuiltIn);
         resolver.GetRequiredService<IScheduleGenerationService>().ShouldBeOfType<ScheduleGenerationService>();
         resolver.GetRequiredService<IAlgorithmsService>().ShouldNotBeNull();
         resolver.GetRequiredService<ICapacityService>().ShouldBeOfType<CapacityService>();

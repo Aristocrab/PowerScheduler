@@ -24,7 +24,6 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
     private readonly AppDbContext _db;
     private readonly IClock _clock;
     private readonly IServiceProvider _serviceProvider;
-    private readonly IEnumerable<IScheduleFactor> _builtInFactors;
     private readonly IPluginRegistry _pluginRegistry;
     private readonly IHttpClientFactory _httpClients;
     private readonly ILoggerFactory _loggerFactory;
@@ -36,7 +35,6 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
         AppDbContext db,
         IClock clock,
         IServiceProvider serviceProvider,
-        IEnumerable<IScheduleFactor> factors,
         IPluginRegistry pluginRegistry,
         IHttpClientFactory httpClients,
         ILoggerFactory loggerFactory,
@@ -47,7 +45,6 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
         _db = db;
         _clock = clock;
         _serviceProvider = serviceProvider;
-        _builtInFactors = factors;
         _pluginRegistry = pluginRegistry;
         _httpClients = httpClients;
         _loggerFactory = loggerFactory;
@@ -135,8 +132,7 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
             throw new DomainException($"Algorithm '{job.SolverKey}' is unavailable: its plugin is disabled.");
         }
 
-        var solver = _serviceProvider.GetKeyedService<IScheduleSolver>(job.SolverKey)
-            ?? _pluginRegistry.Solvers.FirstOrDefault(candidate => candidate.Key == job.SolverKey)
+        var solver = _pluginRegistry.Solvers.FirstOrDefault(candidate => candidate.Key == job.SolverKey)
             ?? throw new DomainException($"Algorithm '{job.SolverKey}' is unavailable: it is not registered.");
 
         var zone = DateTimeZoneProviders.Tzdb[TimeZoneId];
@@ -305,7 +301,7 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
             .Where(f => f.Weight.Enabled && f.Weight.Value > 0)
             .ToListAsync(cancellationToken);
 
-        var implementations = _builtInFactors.Concat(_pluginRegistry.Factors)
+        var implementations = _pluginRegistry.Factors
             .GroupBy(f => f.Key)
             .ToDictionary(g => g.Key, g => g.First());
 

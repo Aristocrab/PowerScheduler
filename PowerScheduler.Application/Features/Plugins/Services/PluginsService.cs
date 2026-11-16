@@ -195,24 +195,25 @@ public sealed class PluginsService : IPluginsService
 
     public async Task EnsureBuiltInPluginsAsync(CancellationToken cancellationToken)
     {
-        var version = typeof(ApplicationAssemblyMarker).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
         var existing = await _db.Plugins.Where(p => p.IsBuiltIn).ToListAsync(cancellationToken);
 
-        foreach (var descriptor in BuiltInPluginCatalog.All)
+        foreach (var builtIn in _registry.Plugins.Where(plugin => plugin.IsBuiltIn))
         {
-            var plugin = existing.FirstOrDefault(p => p.FileName == Plugin.BuiltInFilePrefix + descriptor.Key);
+            var factorKeys = builtIn.Factors.Select(factor => factor.Key).ToList();
+            var solverKeys = builtIn.Solvers.Select(solver => solver.Key).ToList();
+            var plugin = existing.FirstOrDefault(p => p.FileName == builtIn.FileName);
             if (plugin is null)
             {
                 _db.Plugins.Add(Plugin.CreateBuiltIn(
-                    descriptor.Key,
-                    descriptor.Name,
-                    version,
-                    descriptor.FactorKeys,
-                    descriptor.SolverKeys));
+                    builtIn.FileName[Plugin.BuiltInFilePrefix.Length..],
+                    builtIn.Name,
+                    builtIn.Version,
+                    factorKeys,
+                    solverKeys));
             }
             else
             {
-                plugin.Refresh(descriptor.Name, version, descriptor.FactorKeys, descriptor.SolverKeys);
+                plugin.Refresh(builtIn.Name, builtIn.Version, factorKeys, solverKeys);
             }
         }
 
@@ -225,7 +226,7 @@ public sealed class PluginsService : IPluginsService
         var seenFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var loadedCount = 0;
 
-        foreach (var loaded in _registry.Plugins)
+        foreach (var loaded in _registry.Plugins.Where(plugin => !plugin.IsBuiltIn))
         {
             seenFiles.Add(loaded.FileName);
 

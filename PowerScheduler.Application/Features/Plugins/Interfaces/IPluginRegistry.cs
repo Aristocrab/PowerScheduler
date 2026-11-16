@@ -4,7 +4,7 @@ using PowerScheduler.PluginContract;
 namespace PowerScheduler.Application.Features.Plugins.Interfaces;
 
 /// <summary>
-/// Every plugin that is loaded right now. It can grow while the service runs, so a plugin added at runtime
+/// Every plugin that is loaded right now: the built-in ones (marked <c>IsBuiltIn</c>, no DLL) and those loaded from DLLs. It can grow while the service runs, so a plugin added at runtime
 /// needs no restart.
 /// </summary>
 public interface IPluginRegistry
@@ -12,12 +12,12 @@ public interface IPluginRegistry
     IReadOnlyList<LoadedPlugin> Plugins { get; }
 
     /// <summary>
-    /// The factors of all loaded plugins (the built-in ones are not in the registry).
+    /// The factors of all plugins, built-in and DLL alike.
     /// </summary>
     IReadOnlyList<IScheduleFactor> Factors { get; }
 
     /// <summary>
-    /// The solvers of all loaded plugins (the built-in ones are not in the registry).
+    /// The solvers of all plugins, built-in and DLL alike.
     /// </summary>
     IReadOnlyList<IScheduleSolver> Solvers { get; }
 

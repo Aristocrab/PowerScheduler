@@ -5,6 +5,8 @@ using PowerScheduler.Application.Features.Factors;
 using PowerScheduler.Application.Features.Factors.BuiltIn;
 using PowerScheduler.Application.Features.Factors.Interfaces;
 using PowerScheduler.Application.Features.Plugins;
+using PowerScheduler.Application.Features.Calculations;
+using PowerScheduler.Application.Features.Plugins.Interfaces;
 using PowerScheduler.Application.Features.Plugins.Loading;
 using PowerScheduler.Application.Features.Plugins.Services;
 using PowerScheduler.PluginContract;
@@ -108,29 +110,45 @@ public sealed class BuiltInSettingsAndWidgetsTests
         Should.NotThrow(() => PluginSettingsRules.Validate(new WeatherSettings()));
     }
 
-    [Fact]
-    public void TheBuiltInExtensionsAreRegisteredForTheirPlugins_AndTheCatalogKnowsTheWidget()
+    private static IPluginRegistry BuiltInRegistry()
     {
-        var provider = new ServiceCollection().AddBuiltInFactors().BuildServiceProvider();
-
-        var extensions = provider.GetServices<BuiltInPluginExtension>().ToList();
-
-        extensions.Select(extension => extension.PluginKey).ShouldBe([NightHoursFactor.FactorKey, WeatherFactor.FactorKey], ignoreOrder: true);
-        var weather = extensions.Single(extension => extension.PluginKey == WeatherFactor.FactorKey);
-        weather.Widgets.Select(widget => widget.Key).ShouldBe([WeatherWidget.WidgetKey]);
-        BuiltInPluginCatalog.All.Single(descriptor => descriptor.Key == WeatherFactor.FactorKey).WidgetKeys.ShouldBe([WeatherWidget.WidgetKey]);
-        foreach (var extension in extensions)
-        {
-            BuiltInPluginCatalog.All.ShouldContain(descriptor => descriptor.Key == extension.PluginKey);
-        }
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IWeatherProvider>(new FakeWeatherProvider());
+        services.AddBuiltInFactors();
+        services.AddBuiltInSolvers();
+        services.AddPlugins([]);
+        return services.BuildServiceProvider().GetRequiredService<IPluginRegistry>();
     }
 
     [Fact]
-    public void APluginCannotTakeTheKeyOfABuiltInWidget()
+    public void TheBuiltInPluginsAreInTheRegistryLikeAnyOther()
     {
-        var registry = new PluginRegistry([], [], BuiltInPluginCatalog.All.SelectMany(descriptor => descriptor.WidgetKeys));
+        var registry = BuiltInRegistry();
 
+        registry.Plugins.Count.ShouldBe(BuiltInPluginCatalog.All.Count);
+        registry.Plugins.ShouldAllBe(plugin => plugin.IsBuiltIn && plugin.FileName.StartsWith("built-in:", StringComparison.Ordinal));
+        registry.Factors.Count.ShouldBe(4);
+        registry.Solvers.Count.ShouldBe(2);
+
+        var weather = registry.Plugins.Single(plugin => plugin.FileName == "built-in:" + WeatherFactor.FactorKey);
+        weather.Factors.Select(factor => factor.Key).ShouldBe([WeatherFactor.FactorKey]);
+        weather.Widgets.Select(widget => widget.Key).ShouldBe([WeatherWidget.WidgetKey]);
+        weather.SettingsProvider.ShouldBeOfType<WeatherSettings>();
+        registry.Plugins.Single(plugin => plugin.FileName == "built-in:" + NightHoursFactor.FactorKey)
+            .SettingsProvider.ShouldBeOfType<NightHoursSettings>();
+        registry.Plugins.Single(plugin => plugin.FileName == "built-in:" + DayTypeFactor.FactorKey).SettingsProvider.ShouldBeNull();
+    }
+
+    [Fact]
+    public void APluginCannotTakeTheKeysOfABuiltInPlugin()
+    {
+        var registry = BuiltInRegistry();
+
+        registry.IsFactorKeyTaken(WeatherFactor.FactorKey).ShouldBeTrue();
+        registry.IsSolverKeyTaken("weighted-greedy").ShouldBeTrue();
         registry.IsWidgetKeyTaken(WeatherWidget.WidgetKey).ShouldBeTrue();
+
         var registered = registry.Register(new LoadedPlugin
         {
             FileName = "x.dll",
@@ -140,6 +158,7 @@ public sealed class BuiltInSettingsAndWidgetsTests
         });
 
         registered.Widgets.ShouldBeEmpty();
+        registered.Warnings.ShouldContain(warning => warning.Contains("already registered", StringComparison.Ordinal));
     }
 
     // ---- the weather widget ----

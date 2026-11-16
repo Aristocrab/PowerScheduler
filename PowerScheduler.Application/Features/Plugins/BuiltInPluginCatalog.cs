@@ -1,6 +1,8 @@
 using PowerScheduler.Application.Features.Calculations.Solvers;
 using PowerScheduler.Application.Features.Factors.BuiltIn;
+using Microsoft.Extensions.DependencyInjection;
 using PowerScheduler.Domain.Entities.Shared;
+using PowerScheduler.PluginContract;
 
 namespace PowerScheduler.Application.Features.Plugins;
 
@@ -12,10 +14,21 @@ public static class BuiltInPluginCatalog
 {
     public static IReadOnlyList<BuiltInPluginDescriptor> All { get; } =
     [
-        new BuiltInPluginDescriptor(WeatherFactor.FactorKey, WeatherFactor.Names, [WeatherFactor.FactorKey], [], [WeatherWidget.WidgetKey]),
+        new BuiltInPluginDescriptor(
+            WeatherFactor.FactorKey,
+            WeatherFactor.Names,
+            [WeatherFactor.FactorKey],
+            [],
+            () => new WeatherSettings(),
+            provider => [new WeatherWidget(provider.GetRequiredService<IServiceScopeFactory>())]),
         new BuiltInPluginDescriptor(PublicHolidaysFactor.FactorKey, PublicHolidaysFactor.Names, [PublicHolidaysFactor.FactorKey], []),
         new BuiltInPluginDescriptor(DayTypeFactor.FactorKey, DayTypeFactor.Names, [DayTypeFactor.FactorKey], []),
-        new BuiltInPluginDescriptor(NightHoursFactor.FactorKey, NightHoursFactor.Names, [NightHoursFactor.FactorKey], []),
+        new BuiltInPluginDescriptor(
+            NightHoursFactor.FactorKey,
+            NightHoursFactor.Names,
+            [NightHoursFactor.FactorKey],
+            [],
+            () => new NightHoursSettings()),
         new BuiltInPluginDescriptor(
             RoundRobinFairnessSolver.SolverKey,
             RoundRobinFairnessSolver.Names,
@@ -36,13 +49,15 @@ public sealed class BuiltInPluginDescriptor
         IReadOnlyDictionary<string, string> names,
         string[] factorKeys,
         string[] solverKeys,
-        string[]? widgetKeys = null)
+        Func<IPluginSettings>? settings = null,
+        Func<IServiceProvider, IReadOnlyList<IDashboardWidget>>? widgets = null)
     {
         Key = key;
         Name = LocalizedNames.FromComponent(names, $"Built-in plugin '{key}'");
         FactorKeys = factorKeys;
         SolverKeys = solverKeys;
-        WidgetKeys = widgetKeys ?? [];
+        CreateSettings = settings;
+        CreateWidgets = widgets;
     }
 
     public string Key { get; }
@@ -53,6 +68,9 @@ public sealed class BuiltInPluginDescriptor
 
     public string[] SolverKeys { get; }
 
-    /// <summary>The dashboard widgets the plugin provides; a plugin cannot take these keys.</summary>
-    public string[] WidgetKeys { get; }
+    /// <summary>Makes the settings the plugin declares, or null when it declares none.</summary>
+    public Func<IPluginSettings>? CreateSettings { get; }
+
+    /// <summary>Makes the dashboard widgets the plugin provides (they may need services), or null when it has none.</summary>
+    public Func<IServiceProvider, IReadOnlyList<IDashboardWidget>>? CreateWidgets { get; }
 }

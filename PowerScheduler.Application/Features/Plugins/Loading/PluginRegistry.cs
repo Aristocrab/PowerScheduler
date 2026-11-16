@@ -14,17 +14,13 @@ public sealed class PluginRegistry : IPluginRegistry
     private IReadOnlyList<IScheduleSolver> _solvers = [];
     private IReadOnlyList<IDashboardWidget> _widgets = [];
 
-    /// <param name="builtInFactorKeys">Keys the built-in factors already use; a plugin cannot take them.</param>
-    /// <param name="builtInSolverKeys">Keys the built-in solvers already use; a plugin cannot take them.</param>
-    /// <param name="builtInWidgetKeys">Keys the built-in widgets already use; a plugin cannot take them.</param>
-    public PluginRegistry(
-        IEnumerable<string> builtInFactorKeys,
-        IEnumerable<string> builtInSolverKeys,
-        IEnumerable<string>? builtInWidgetKeys = null)
+    /// <param name="builtInFactorKeys">Keys that are taken from the start (the built-in plugins are registered like any other, so this is usually empty).</param>
+    /// <param name="builtInSolverKeys">Same for solvers.</param>
+    public PluginRegistry(IEnumerable<string> builtInFactorKeys, IEnumerable<string> builtInSolverKeys)
     {
         _factorKeys = [.. builtInFactorKeys];
         _solverKeys = [.. builtInSolverKeys];
-        _widgetKeys = [.. builtInWidgetKeys ?? []];
+        _widgetKeys = [];
     }
 
     public IReadOnlyList<LoadedPlugin> Plugins => Volatile.Read(ref _plugins);
@@ -115,6 +111,7 @@ public sealed class PluginRegistry : IPluginRegistry
             Solvers = solvers,
             Widgets = widgets,
             SettingsProvider = candidate.SettingsProvider,
+            IsBuiltIn = candidate.IsBuiltIn,
             Warnings = warnings,
             LoadContext = candidate.LoadContext
         };

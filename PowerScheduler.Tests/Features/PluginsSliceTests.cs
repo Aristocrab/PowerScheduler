@@ -62,6 +62,16 @@ public sealed class PluginsSliceTests : IDisposable
             Task.FromResult(new FactorResult { FactorKey = Key, Scores = [] });
     }
 
+    /// <summary>The built-in plugins are made when the registry is, so their dependencies have to exist.</summary>
+    private sealed class NoWeather : PowerScheduler.Application.Features.Factors.Interfaces.IWeatherProvider
+    {
+        public Task<IReadOnlyList<PowerScheduler.Application.Features.Factors.Interfaces.WeatherForecast>> GetForecastAsync(
+            string regionCode,
+            Interval period,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PowerScheduler.Application.Features.Factors.Interfaces.WeatherForecast>>([]);
+    }
+
     private sealed class StubSolver : IScheduleSolver
     {
         public StubSolver(string key)
@@ -187,6 +197,8 @@ public sealed class PluginsSliceTests : IDisposable
     public void AddPlugins_RejectsKeysClashingWithBuiltIns()
     {
         var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<PowerScheduler.Application.Features.Factors.Interfaces.IWeatherProvider, NoWeather>();
         services.AddBuiltInFactors();
         services.AddBuiltInSolvers();
         services.AddPlugins(
@@ -199,7 +211,7 @@ public sealed class PluginsSliceTests : IDisposable
 
         using var provider = services.BuildServiceProvider();
 
-        var registered = provider.GetRequiredService<IPluginRegistry>().Plugins.Single();
+        var registered = provider.GetRequiredService<IPluginRegistry>().Plugins.Single(plugin => !plugin.IsBuiltIn);
         registered.Factors.Select(f => f.Key).ShouldBe(["fresh-factor"]);
         registered.Solvers.ShouldBeEmpty();
         registered.Warnings.Count.ShouldBe(2);

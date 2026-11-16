@@ -35,7 +35,6 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
     private readonly ILogger<PluginWidgetsService> _logger;
     private readonly IMemoryCache _cache;
     private readonly IClock _clock;
-    private readonly IReadOnlyList<BuiltInPluginExtension> _builtIns;
 
     public PluginWidgetsService(
         AppDbContext db,
@@ -46,8 +45,7 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
         ILoggerFactory loggerFactory,
         ILogger<PluginWidgetsService> logger,
         IMemoryCache cache,
-        IClock clock,
-        IEnumerable<BuiltInPluginExtension> builtIns)
+        IClock clock)
     {
         _db = db;
         _registry = registry;
@@ -58,7 +56,6 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
         _logger = logger;
         _cache = cache;
         _clock = clock;
-        _builtIns = [.. builtIns];
     }
 
     public static string CacheKey(string widgetKey, string language) => $"widget:{widgetKey}:{language}";
@@ -121,36 +118,10 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
         return response;
     }
 
-    /// <summary>A plugin that has widgets: a loaded DLL or a built-in plugin.</summary>
-    private sealed class WidgetOwner
-    {
-        public WidgetOwner(string fileName, IReadOnlyList<IDashboardWidget> widgets, LoadedPlugin? loaded, string? builtInKey)
-        {
-            FileName = fileName;
-            Widgets = widgets;
-            Loaded = loaded;
-            BuiltInKey = builtInKey;
-        }
-
-        public string FileName { get; }
-
-        public IReadOnlyList<IDashboardWidget> Widgets { get; }
-
-        public LoadedPlugin? Loaded { get; }
-
-        public string? BuiltInKey { get; }
-    }
-
-    private IEnumerable<WidgetOwner> Owners() =>
-        _registry.Plugins
-            .Where(plugin => plugin.Widgets.Count > 0)
-            .Select(plugin => new WidgetOwner(plugin.FileName, plugin.Widgets, plugin, null))
-            .Concat(_builtIns
-                .Where(extension => extension.Widgets.Count > 0)
-                .Select(extension => new WidgetOwner(Plugin.BuiltInFilePrefix + extension.PluginKey, extension.Widgets, null, extension.PluginKey)));
+    private IEnumerable<LoadedPlugin> Owners() => _registry.Plugins.Where(plugin => plugin.Widgets.Count > 0);
 
     private async Task<WidgetDataResponse> BuildAsync(
-        WidgetOwner owner,
+        LoadedPlugin owner,
         IDashboardWidget widget,
         string language,
         CancellationToken cancellationToken)
@@ -162,9 +133,7 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
                 Language = language,
                 Now = _clock.GetCurrentInstant(),
                 Regions = await SnapshotAsync(cancellationToken),
-                Settings = owner.Loaded is not null
-                    ? await _settings.GetValuesAsync(owner.Loaded, cancellationToken)
-                    : await _settings.GetValuesForBuiltInAsync(owner.BuiltInKey ?? string.Empty, cancellationToken),
+                Settings = await _settings.GetValuesAsync(owner, cancellationToken),
                 Logger = _loggerFactory.CreateLogger($"Plugin.{widget.Key}"),
                 Http = _httpClients.CreateClient(PluginHttp.ClientName)
             };

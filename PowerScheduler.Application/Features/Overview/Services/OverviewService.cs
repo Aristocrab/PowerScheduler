@@ -14,14 +14,12 @@ public sealed class OverviewService : IOverviewService
 {
     private readonly AppDbContext _db;
     private readonly IClock _clock;
-    private readonly IEnumerable<IScheduleSolver> _builtInSolvers;
     private readonly IPluginRegistry _pluginRegistry;
 
-    public OverviewService(AppDbContext db, IClock clock, IEnumerable<IScheduleSolver> solvers, IPluginRegistry pluginRegistry)
+    public OverviewService(AppDbContext db, IClock clock, IPluginRegistry pluginRegistry)
     {
         _db = db;
         _clock = clock;
-        _builtInSolvers = solvers;
         _pluginRegistry = pluginRegistry;
     }
 
@@ -50,7 +48,7 @@ public sealed class OverviewService : IOverviewService
                 cancellationToken),
             QueuesWithoutPowerNow = queuesOffNow,
             EnabledFactorCount = await _db.Factors.CountAsync(f => f.Weight.Enabled, cancellationToken),
-            AvailableSolverCount = _builtInSolvers.Concat(_pluginRegistry.Solvers).Select(s => s.Key).Distinct().Count()
+            AvailableSolverCount = _pluginRegistry.Solvers.Select(s => s.Key).Distinct().Count()
         };
     }
 

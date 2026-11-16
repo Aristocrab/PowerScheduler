@@ -18,23 +18,23 @@ public static class PluginServiceCollectionExtensions
 
     public static IServiceCollection AddPlugins(this IServiceCollection services, IReadOnlyList<LoadedPlugin> candidates)
     {
-        var registry = new PluginRegistry(
-            RegisteredKeys<IScheduleFactor>(services),
-            RegisteredKeys<IScheduleSolver>(services),
-            BuiltInPluginCatalog.All.SelectMany(descriptor => descriptor.WidgetKeys));
-        foreach (var candidate in candidates)
+        // Built on first use, because the built-in factors and solvers come from the container. They go in first, so a
+        // DLL that asks for the same key is told it is taken.
+        services.AddSingleton<IPluginRegistry>(provider =>
         {
-            registry.Register(candidate);
-        }
+            var registry = new PluginRegistry([], []);
+            foreach (var builtIn in BuiltInPlugins.Create(provider))
+            {
+                registry.Register(builtIn);
+            }
 
-        services.AddSingleton<IPluginRegistry>(registry);
+            foreach (var candidate in candidates)
+            {
+                registry.Register(candidate);
+            }
+
+            return registry;
+        });
         return services;
     }
-
-    private static HashSet<string> RegisteredKeys<TService>(IServiceCollection services) =>
-        services
-            .Where(d => d.IsKeyedService && d.ServiceType == typeof(TService))
-            .Select(d => d.ServiceKey)
-            .OfType<string>()
-            .ToHashSet();
 }
