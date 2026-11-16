@@ -1,4 +1,5 @@
 import { Box, Group, Paper, Text } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRegionLabel } from '@/shared/i18n/regionName'
@@ -16,6 +17,7 @@ interface Props {
 export function UkraineMap({ regions, selectedId, onSelect }: Props) {
   const { t } = useTranslation()
   const label = useRegionLabel()
+  const isMobile = useMediaQuery('(max-width: 48em)') ?? false
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const { matched } = useMemo(() => joinRegions(regions, SHAPES), [regions])
   const hovered = regions.find((r) => r.regionId === hoveredId) ?? null
@@ -55,7 +57,7 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
         })}
       </svg>
 
-      {hovered && (
+      {hovered && !isMobile && (
         <Paper pos="absolute" top={8} left={8} p="xs" shadow="sm" style={{ pointerEvents: 'none' }}>
           <Text fw={600} size="sm">
             {label(hovered)}

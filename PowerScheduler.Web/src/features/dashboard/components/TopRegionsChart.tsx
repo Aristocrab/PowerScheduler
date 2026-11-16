@@ -1,4 +1,5 @@
 import { Text } from '@mantine/core'
+import { useMediaQuery } from '@mantine/hooks'
 import { useTranslation } from 'react-i18next'
 import { useRegionLabel } from '@/shared/i18n/regionName'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -20,6 +21,7 @@ interface Row {
 export function TopRegionsChart({ regions }: { regions: RegionMap[] }) {
   const { t } = useTranslation()
   const label = useRegionLabel()
+  const isMobile = useMediaQuery('(max-width: 48em)') ?? false
   const data: Row[] = regions
     .map((r) => ({
       name: shortRegionName(label(r)),
@@ -43,6 +45,7 @@ export function TopRegionsChart({ regions }: { regions: RegionMap[] }) {
         <CartesianGrid strokeDasharray="3 3" stroke="var(--mantine-color-default-border)" horizontal={false} />
         <XAxis type="number" stroke="var(--mantine-color-dimmed)" fontSize={12} />
         <YAxis type="category" dataKey="name" width={110} stroke="var(--mantine-color-dimmed)" fontSize={12} />
+        {!isMobile && (
         <Tooltip
           cursor={{ fill: 'var(--mantine-color-default-hover)' }}
           contentStyle={{ background: '#222222', border: 'none', borderRadius: 8 }}
@@ -53,6 +56,7 @@ export function TopRegionsChart({ regions }: { regions: RegionMap[] }) {
             '',
           ]}
         />
+        )}
         <Bar dataKey="load" fill="#3b82f6" radius={[0, 3, 3, 0]} />
       </BarChart>
     </ResponsiveContainer>
