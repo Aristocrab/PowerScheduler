@@ -206,7 +206,6 @@ export const en: Translation = {
     dropHint: 'Drop a plugin DLL here or click to choose',
     dropHintMobile: 'Tap to choose a plugin DLL',
     dropFormat: '.dll files only',
-    provides: 'Provides',
     source: 'Source',
     builtIn: 'Built-in',
     version: 'Version',

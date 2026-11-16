@@ -99,15 +99,6 @@ export function PluginsPage() {
             ),
           },
           {
-            header: t('plugins.provides'),
-           
-            cell: (p) => (
-              <Text size="xs" c="dimmed" className="ps-mono">
-                {[...p.factorKeys, ...p.solverKeys].join(', ')}
-              </Text>
-            ),
-          },
-          {
             header: t('common.status'),
             cell: (p) =>
               p.loadError ? (
