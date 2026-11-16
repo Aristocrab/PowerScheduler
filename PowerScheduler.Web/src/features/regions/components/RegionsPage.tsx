@@ -27,6 +27,7 @@ export function RegionsPage() {
           { header: t('common.name'), cell: (r) => <Link to={`/regions/${r.id}`}>{r.name}</Link> },
           {
             header: t('regions.code'),
+            hideOnMobile: true,
             cell: (r) => (
               <Text size="xs" c="dimmed" className="ps-mono">
                 {r.code.toUpperCase()}

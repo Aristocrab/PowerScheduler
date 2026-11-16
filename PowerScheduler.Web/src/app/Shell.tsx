@@ -63,7 +63,7 @@ export function Shell() {
           )
         })}
       </AppShell.Navbar>
-      <AppShell.Main>
+      <AppShell.Main pb={{ base: 88, sm: undefined }}>
         <Outlet />
       </AppShell.Main>
       <Suspense fallback={null}>

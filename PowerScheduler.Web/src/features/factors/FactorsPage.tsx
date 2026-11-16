@@ -45,18 +45,16 @@ export function FactorsPage() {
           { header: t('plugins.source'), hideOnMobile: true, cell: (f) => <PluginSource plugin={f.plugin} /> },
           {
             header: t('factors.weight'),
-            width: 320,
+            width: { base: 190, sm: '45%' },
             cell: (f) => <WeightEditor key={`${f.id}-${f.weight.updatedAt}-${String(f.plugin?.enabled)}`} factor={f} />,
           },
         ]}
         appendRow={
           canCreateWithAi ? (
             <Table.Tr key="create-factor-with-ai">
-              <Table.Td>
+              <Table.Td colSpan={3}>
                 <CreateWithAi kind="factor" inTable />
               </Table.Td>
-              <Table.Td />
-              <Table.Td />
             </Table.Tr>
           ) : null
         }
@@ -84,7 +82,7 @@ function WeightEditor({ factor }: { factor: Factor }) {
 
   return (
     <Stack gap={4}>
-      <Group gap="md" wrap="nowrap">
+      <Group gap="sm">
         <NumberInput
           value={value}
           onChange={(v) => setValue(typeof v === 'number' ? v : 0)}

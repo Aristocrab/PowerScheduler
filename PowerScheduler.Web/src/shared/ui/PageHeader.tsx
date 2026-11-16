@@ -7,7 +7,11 @@ export function PageHeader({ title, actions }: { title: string; actions?: ReactN
       <Title order={2}>
         {title}
       </Title>
-      <Group gap="xs" w={{ base: '100%', sm: 'auto' }}>{actions}</Group>
+      {actions && (
+        <Group gap="xs" w={{ base: '100%', sm: 'auto' }}>
+          {actions}
+        </Group>
+      )}
     </Group>
   )
 }

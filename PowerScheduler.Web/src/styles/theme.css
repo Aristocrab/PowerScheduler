@@ -561,3 +561,16 @@ body,
     min-height: 44px;
   }
 }
+
+/* ---------- mobile: a tighter wordmark so the whole header fits in 360px ---------- */
+
+@media (max-width: 48em) {
+  .ps-wordmark {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+  }
+
+  .ps-kpi-value {
+    font-size: 2rem;
+  }
+}

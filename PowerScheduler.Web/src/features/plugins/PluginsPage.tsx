@@ -109,6 +109,7 @@ export function PluginsPage() {
           },
           {
             header: t('common.status'),
+            hideOnMobile: true,
             cell: (p) =>
               p.loadError ? (
                 <Alert color="red" p={4} title={t('plugins.loadError')}>

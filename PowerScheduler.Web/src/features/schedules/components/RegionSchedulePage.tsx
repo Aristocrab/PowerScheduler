@@ -52,7 +52,7 @@ export function RegionSchedulePage() {
       </Anchor>
       <PageHeader title={regionName(regionId)} />
 
-      <Group justify="center" gap="sm">
+      <Group justify="center" gap="sm" wrap="nowrap">
         <ActionIcon
           variant="default"
           size="lg"
@@ -62,7 +62,7 @@ export function RegionSchedulePage() {
         >
           <IconChevronLeft size={18} />
         </ActionIcon>
-        <Stack gap={2} align="center" miw={{ base: 160, sm: 240 }}>
+        <Stack gap={2} align="center" miw={{ base: 0, sm: 240 }} flex={{ base: 1, sm: 'none' }} ta="center">
           <Text fw={600} tt="capitalize">
             {label}
           </Text>

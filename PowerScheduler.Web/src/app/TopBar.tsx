@@ -94,7 +94,7 @@ export function TopBar({ navOpened, onToggleNav }: { navOpened: boolean; onToggl
         {username && role ? (
           <Menu position="bottom-end">
             <Menu.Target>
-              <Button variant="default" size="xs" maw={{ base: 110, sm: "none" }}>
+              <Button variant="default" size="xs" maw={{ base: 84, sm: "none" }}>
                 {username}
               </Button>
             </Menu.Target>
