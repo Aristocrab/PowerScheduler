@@ -10,6 +10,7 @@ import type { Settings } from '@/shared/api/types'
 import { isAdmin, useSession } from '@/shared/auth/session'
 import { applyFieldErrors, notifyError, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
+import { PluginSettingsCards } from './PluginSettingsCards'
 import { QueryState } from '@/shared/ui/QueryState'
 
 const SETTINGS_KEY = ['settings']
@@ -27,6 +28,7 @@ export function SettingsPage() {
           <Stack gap="lg" maw={640}>
             <GenerationCard key={`generation-${JSON.stringify(data)}`} settings={data} />
             <AiCard key={`ai-${JSON.stringify(data)}`} settings={data} />
+            <PluginSettingsCards />
           </Stack>
         )}
       </QueryState>

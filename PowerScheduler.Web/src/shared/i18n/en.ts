@@ -245,6 +245,13 @@ export const en: Translation = {
     sufficient: 'sufficient, no outages needed',
     deficit: 'deficit {{mw}} MW',
   },
+  widgets: {
+    button: 'Widgets',
+    map: 'Map',
+    kpi: 'Key figures',
+    allHidden: 'All widgets are switched off. Switch on the ones you need with the “Widgets” button.',
+    unavailable: 'Widget unavailable',
+  },
   settings: {
     readOnly: 'Only an administrator can change the AI connection.',
     aiModel: 'Model',
@@ -261,6 +268,8 @@ export const en: Translation = {
     keyNotConfigured: 'No key set',
     keyKeep: 'Leave empty to keep it',
     removeKey: 'Remove key',
+    pluginSection: 'Plugin settings',
+    pluginReadOnly: 'Only an administrator can change plugin settings.',
     horizon: 'Planning horizon, days',
     horizonHint: 'How many days, starting today, always have a schedule (1 to 7). If you lower it, schedules already built for later days stay but are no longer rebuilt.',
     horizonRange: '1 to 7',

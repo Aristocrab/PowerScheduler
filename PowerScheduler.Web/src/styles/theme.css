@@ -583,3 +583,76 @@ body,
   background: var(--mantine-color-default);
   transform: none;
 }
+
+/* ---------- dashboard widgets: one column on a phone, a 12-column grid on a wide screen ---------- */
+
+.ps-dash {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mantine-spacing-lg);
+  align-items: start;
+}
+
+.ps-dash-item {
+  min-width: 0;
+}
+
+@media (min-width: 75em) {
+  .ps-dash {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-flow: dense;
+  }
+
+  .ps-dash-item[data-size='map'] {
+    grid-column: span 8;
+  }
+
+  .ps-dash-item[data-size='kpi'],
+  .ps-dash-item[data-size='chart'] {
+    grid-column: span 4;
+  }
+
+  .ps-dash-item[data-size='half'] {
+    grid-column: span 6;
+  }
+
+  .ps-dash-item[data-size='full'] {
+    grid-column: span 12;
+  }
+
+  .ps-dash-item[data-rows='2'] {
+    grid-row: span 2;
+  }
+}
+
+/* Plugin widgets: bars and lists. */
+.ps-widget-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ps-widget-bar {
+  display: grid;
+  grid-template-columns: minmax(70px, 28%) 1fr auto;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.ps-widget-bar-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--ps-surface-2);
+  overflow: hidden;
+}
+
+.ps-widget-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--ps-accent);
+}
+
+.ps-widget-list {
+  margin: 0;
+  padding-left: 18px;
+}

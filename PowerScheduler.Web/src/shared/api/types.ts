@@ -195,3 +195,55 @@ export interface User {
   isActive: boolean
   createdAt: Iso
 }
+
+/** A dashboard widget a plugin provides. */
+export interface WidgetDescriptor {
+  key: string
+  title: LocalizedName
+  size: 'half' | 'full'
+  pluginId: string
+  pluginName: LocalizedName
+}
+
+export interface WidgetContent {
+  kind: 'stat' | 'table' | 'bars' | 'text'
+  label?: string | null
+  value?: string | null
+  hint?: string | null
+  tone?: 'normal' | 'good' | 'warning' | 'alert' | null
+  columns?: string[] | null
+  rows?: string[][] | null
+  bars?: { label: string; value: number }[] | null
+  unit?: string | null
+  text?: string | null
+  items?: string[] | null
+}
+
+export interface WidgetData {
+  key: string
+  status: 'ok' | 'error'
+  content?: WidgetContent | null
+}
+
+export type PluginSettingType = 'text' | 'number' | 'toggle' | 'select' | 'secret'
+
+export interface PluginSettingField {
+  key: string
+  label: LocalizedName
+  description?: LocalizedName | null
+  type: PluginSettingType
+  required: boolean
+  min?: number | null
+  max?: number | null
+  default?: string | null
+  options: { value: string; label: LocalizedName }[]
+  /** Never set for a secret: only `hasValue` says whether one is stored. */
+  value?: string | null
+  hasValue: boolean
+}
+
+export interface PluginSettingsSection {
+  pluginId: string
+  pluginName: LocalizedName
+  fields: PluginSettingField[]
+}
