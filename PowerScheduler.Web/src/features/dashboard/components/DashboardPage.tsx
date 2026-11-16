@@ -58,8 +58,7 @@ export function DashboardPage() {
   // small plugin widgets sit in the row of key figures; the others are blocks of their own
   const smallPlugin = visiblePlugin.filter((widget) => widget.size === 'small')
   const blockPlugin = visiblePlugin.filter((widget) => widget.size !== 'small')
-  const kpiCount = KPI_KEYS.filter(shown).length + smallPlugin.length
-  const anyKpi = kpiCount > 0
+  const anyKpi = KPI_KEYS.some(shown) || smallPlugin.length > 0
   const nothingShown = BUILT_IN.every((key) => !shown(key)) && visiblePlugin.length === 0
 
   return (
@@ -100,8 +99,8 @@ export function DashboardPage() {
           <div className="ps-dash-item" data-size="kpi">
             <QueryState query={overview}>
               {(data) => (
-                // up to three across on a phone, then two by two; as many as fit on a wide screen
-                <div className="ps-kpis" style={{ ['--kpi-cols' as string]: kpiCount <= 3 ? kpiCount : 2 }}>
+                // two across on a phone; as many as fit on a wide screen
+                <div className="ps-kpis">
                   {shown('builtin:kpi-without-power') && (
                     <KpiCard
                       label={t('dashboard.queuesWithoutPower')}
