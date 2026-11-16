@@ -94,7 +94,7 @@ export function PluginsPage() {
            
             cell: (p) => (
               <Text size="xs" c="dimmed" className="ps-mono">
-                {p.isBuiltIn ? t('plugins.builtIn') : `${p.fileName} · v${p.version}`}
+                {p.isBuiltIn ? t('plugins.builtIn') : p.fileName}
               </Text>
             ),
           },
