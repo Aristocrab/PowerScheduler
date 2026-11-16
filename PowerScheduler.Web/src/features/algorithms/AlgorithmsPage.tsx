@@ -76,7 +76,7 @@ export function AlgorithmsPage() {
               </Stack>
             ),
           },
-          { header: t('plugins.source'), cell: (a) => <PluginSource plugin={a.plugin} /> },
+          { header: t('plugins.source'), hideOnMobile: true, cell: (a) => <PluginSource plugin={a.plugin} /> },
           {
             header: t('common.status'),
             cell: (a) =>

@@ -62,7 +62,7 @@ export function RegionSchedulePage() {
         >
           <IconChevronLeft size={18} />
         </ActionIcon>
-        <Stack gap={2} align="center" miw={240}>
+        <Stack gap={2} align="center" miw={{ base: 160, sm: 240 }}>
           <Text fw={600} tt="capitalize">
             {label}
           </Text>

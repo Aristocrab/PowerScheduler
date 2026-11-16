@@ -89,6 +89,7 @@ export function PluginsPage() {
           },
           {
             header: t('plugins.source'),
+            hideOnMobile: true,
             cell: (p) => (
               <Text size="xs" c="dimmed" className="ps-mono">
                 {p.isBuiltIn ? t('plugins.builtIn') : `${p.fileName} · v${p.version}`}
@@ -97,6 +98,7 @@ export function PluginsPage() {
           },
           {
             header: t('plugins.provides'),
+            hideOnMobile: true,
             cell: (p) => (
               <Text size="xs" c="dimmed" className="ps-mono">
                 {[...p.factorKeys, ...p.solverKeys].join(', ')}

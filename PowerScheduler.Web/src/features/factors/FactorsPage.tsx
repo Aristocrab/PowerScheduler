@@ -42,7 +42,7 @@ export function FactorsPage() {
               </Stack>
             ),
           },
-          { header: t('plugins.source'), cell: (f) => <PluginSource plugin={f.plugin} /> },
+          { header: t('plugins.source'), hideOnMobile: true, cell: (f) => <PluginSource plugin={f.plugin} /> },
           {
             header: t('factors.weight'),
             width: '45%',

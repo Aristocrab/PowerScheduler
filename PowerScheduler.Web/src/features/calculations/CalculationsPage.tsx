@@ -45,6 +45,7 @@ export function CalculationsPage() {
           { header: t('common.region'), cell: (c) => regionName(c.regionId) },
           {
             header: t('calculations.solver'),
+            hideOnMobile: true,
             cell: (c) => (
               <Text size="xs" c="dimmed" className="ps-mono">
                 {c.solverKey || '—'}
@@ -69,8 +70,8 @@ export function CalculationsPage() {
               </Stack>
             ),
           },
-          { header: t('calculations.slots'), cell: (c) => (c.status === 'Succeeded' ? c.resultSlotCount : '—') },
-          { header: t('calculations.created'), cell: (c) => formatDateTime(c.createdAt, i18n.language) },
+          { header: t('calculations.slots'), hideOnMobile: true, cell: (c) => (c.status === 'Succeeded' ? c.resultSlotCount : '—') },
+          { header: t('calculations.created'), hideOnMobile: true, cell: (c) => formatDateTime(c.createdAt, i18n.language) },
         ]}
       />
     </Stack>

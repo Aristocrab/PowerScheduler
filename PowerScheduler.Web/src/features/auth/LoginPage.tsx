@@ -34,7 +34,7 @@ export function LoginPage() {
 
   return (
     <Center h="70vh">
-      <Card withBorder w={360} p="lg">
+      <Card withBorder w="100%" maw={360} p="lg">
         <form onSubmit={form.onSubmit((values) => void submit(values))}>
           <Stack>
             <Title order={3}>{t('auth.title')}</Title>
