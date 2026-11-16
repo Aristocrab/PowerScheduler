@@ -40,11 +40,10 @@ function Metric({ label, value, tone, width }: { label: string; value: string; t
 }
 
 export function TopBar({ navOpened, onToggleNav }: { navOpened: boolean; onToggleNav: () => void }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const now = useNow()
   const overview = useOverview()
   const regions = useRegionMaps()
-  const { username, role, clear } = useSession()
 
   const outage = (regions.data ?? []).reduce((sum, r) => sum + outageLoadMw(r), 0)
   const withoutPower = overview.data?.queuesWithoutPowerNow
@@ -81,36 +80,50 @@ export function TopBar({ navOpened, onToggleNav }: { navOpened: boolean; onToggl
           </Text>
         </Group>
 
-        <SegmentedControl
-          size="xs"
-          value={i18n.language}
-          onChange={(value) => setLocale(value as Locale)}
-          data={[
-            { value: 'uk', label: 'UK' },
-            { value: 'en', label: 'EN' },
-          ]}
-        />
-
-        {username && role ? (
-          <Menu position="bottom-end">
-            <Menu.Target>
-              <Button variant="default" size="xs" maw={{ base: 110, sm: "none" }}>
-                {username}
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Label>{t(`topbar.role.${role}`)}</Menu.Label>
-              <Menu.Item onClick={clear}>
-                {t('topbar.logout')}
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-        ) : (
-          <Button component={Link} to="/login" size="xs">
-            {t('topbar.login')}
-          </Button>
-        )}
+        <Group gap="sm" wrap="nowrap" visibleFrom="sm">
+          <AccountControls />
+        </Group>
       </Group>
     </Group>
+  )
+}
+
+/** Language switch and the user menu (or the login button): in the top bar on wide screens, in the sidebar on phones. */
+export function AccountControls({ stacked = false }: { stacked?: boolean }) {
+  const { t, i18n } = useTranslation()
+  const { username, role, clear } = useSession()
+  const size = stacked ? 'sm' : 'xs'
+
+  return (
+    <>
+      <SegmentedControl
+        size={size}
+        fullWidth={stacked}
+        value={i18n.language}
+        onChange={(value) => setLocale(value as Locale)}
+        data={[
+          { value: 'uk', label: 'UK' },
+          { value: 'en', label: 'EN' },
+        ]}
+      />
+
+      {username && role ? (
+        <Menu position={stacked ? 'top' : 'bottom-end'} width={stacked ? 'target' : undefined}>
+          <Menu.Target>
+            <Button variant="default" size={size} fullWidth={stacked}>
+              {username}
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Label>{t(`topbar.role.${role}`)}</Menu.Label>
+            <Menu.Item onClick={clear}>{t('topbar.logout')}</Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
+      ) : (
+        <Button component={Link} to="/login" size={size} fullWidth={stacked}>
+          {t('topbar.login')}
+        </Button>
+      )}
+    </>
   )
 }
