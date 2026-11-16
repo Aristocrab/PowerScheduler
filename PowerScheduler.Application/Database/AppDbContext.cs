@@ -34,6 +34,9 @@ public sealed class AppDbContext : DbContext
     public DbSet<ScheduleCalculationJob> ScheduleCalculationJobs => Set<ScheduleCalculationJob>();
 
     public DbSet<Plugin> Plugins => Set<Plugin>();
+
+    public DbSet<PluginSettingValue> PluginSettingValues => Set<PluginSettingValue>();
+
     public DbSet<SchedulerSettings> SchedulerSettings => Set<SchedulerSettings>();
 
     public DbSet<User> Users => Set<User>();

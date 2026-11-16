@@ -15,6 +15,11 @@ public sealed class LoadedPlugin
 
     public IReadOnlyList<IScheduleSolver> Solvers { get; init; } = [];
 
+    public IReadOnlyList<IDashboardWidget> Widgets { get; init; } = [];
+
+    /// <summary>The settings the plugin declares, or null when it declares none.</summary>
+    public IPluginSettings? SettingsProvider { get; init; }
+
     public string? Error { get; init; }
 
     public IReadOnlyList<string> Warnings { get; init; } = [];

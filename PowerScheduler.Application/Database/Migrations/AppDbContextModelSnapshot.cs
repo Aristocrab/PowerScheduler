@@ -201,6 +201,41 @@ namespace PowerScheduler.Application.Database.Migrations
                     b.ToTable("plugins", (string)null);
                 });
 
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.PluginSettingValue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsSecret")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("PluginId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Instant>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PluginId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("plugin_setting_values", (string)null);
+                });
+
             modelBuilder.Entity("PowerScheduler.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -595,6 +630,15 @@ namespace PowerScheduler.Application.Database.Migrations
                         });
 
                     b.Navigation("Name")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PowerScheduler.Domain.Entities.PluginSettingValue", b =>
+                {
+                    b.HasOne("PowerScheduler.Domain.Entities.Plugin", null)
+                        .WithMany()
+                        .HasForeignKey("PluginId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

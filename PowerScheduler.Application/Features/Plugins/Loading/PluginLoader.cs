@@ -58,13 +58,17 @@ public static class PluginLoader
 
             var factors = new List<IScheduleFactor>();
             var solvers = new List<IScheduleSolver>();
+            var widgets = new List<IDashboardWidget>();
+            var settingsProviders = new List<IPluginSettings>();
 
             foreach (var type in GetTypes(assembly, warnings)
                          .Where(t => t is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false }))
             {
                 var isFactor = typeof(IScheduleFactor).IsAssignableFrom(type);
                 var isSolver = typeof(IScheduleSolver).IsAssignableFrom(type);
-                if (!isFactor && !isSolver)
+                var isWidget = typeof(IDashboardWidget).IsAssignableFrom(type);
+                var isSettings = typeof(IPluginSettings).IsAssignableFrom(type);
+                if (!isFactor && !isSolver && !isWidget && !isSettings)
                 {
                     continue;
                 }
@@ -87,6 +91,16 @@ public static class PluginLoader
                     {
                         solvers.Add(solver);
                     }
+
+                    if (instance is IDashboardWidget widget)
+                    {
+                        widgets.Add(widget);
+                    }
+
+                    if (instance is IPluginSettings declaredSettings)
+                    {
+                        settingsProviders.Add(declaredSettings);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -105,6 +119,22 @@ public static class PluginLoader
                 LocalizedNames.FromComponent(solver.DisplayNames, $"Solver '{solver.Key}'");
             }
 
+            foreach (var widget in widgets)
+            {
+                LocalizedNames.FromComponent(widget.DisplayNames, $"Widget '{widget.Key}'");
+            }
+
+            if (settingsProviders.Count > 1)
+            {
+                throw new InvalidOperationException("A plugin can declare its settings in one class only.");
+            }
+
+            var settingsProvider = settingsProviders.FirstOrDefault();
+            if (settingsProvider is not null)
+            {
+                PluginSettingsRules.Validate(settingsProvider);
+            }
+
             return new LoadedPlugin
             {
                 FileName = fileName,
@@ -112,6 +142,8 @@ public static class PluginLoader
                 Version = assemblyName.Version?.ToString() ?? "unknown",
                 Factors = factors,
                 Solvers = solvers,
+                Widgets = widgets,
+                SettingsProvider = settingsProvider,
                 Warnings = warnings,
                 LoadContext = inspectOnly ? null : loadContext
             };

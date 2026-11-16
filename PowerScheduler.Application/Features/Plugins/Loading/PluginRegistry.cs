@@ -8,9 +8,11 @@ public sealed class PluginRegistry : IPluginRegistry
     private readonly object _lock = new();
     private readonly HashSet<string> _factorKeys;
     private readonly HashSet<string> _solverKeys;
+    private readonly HashSet<string> _widgetKeys = [];
     private IReadOnlyList<LoadedPlugin> _plugins = [];
     private IReadOnlyList<IScheduleFactor> _factors = [];
     private IReadOnlyList<IScheduleSolver> _solvers = [];
+    private IReadOnlyList<IDashboardWidget> _widgets = [];
 
     /// <param name="builtInFactorKeys">Keys the built-in factors already use; a plugin cannot take them.</param>
     /// <param name="builtInSolverKeys">Keys the built-in solvers already use; a plugin cannot take them.</param>
@@ -25,6 +27,8 @@ public sealed class PluginRegistry : IPluginRegistry
     public IReadOnlyList<IScheduleFactor> Factors => Volatile.Read(ref _factors);
 
     public IReadOnlyList<IScheduleSolver> Solvers => Volatile.Read(ref _solvers);
+
+    public IReadOnlyList<IDashboardWidget> Widgets => Volatile.Read(ref _widgets);
 
     public bool IsFactorKeyTaken(string key)
     {
@@ -42,6 +46,14 @@ public sealed class PluginRegistry : IPluginRegistry
         }
     }
 
+    public bool IsWidgetKeyTaken(string key)
+    {
+        lock (_lock)
+        {
+            return _widgetKeys.Contains(key);
+        }
+    }
+
     public LoadedPlugin Register(LoadedPlugin candidate)
     {
         lock (_lock)
@@ -51,6 +63,7 @@ public sealed class PluginRegistry : IPluginRegistry
             Volatile.Write(ref _plugins, [.. _plugins, accepted]);
             Volatile.Write(ref _factors, [.. _factors, .. accepted.Factors]);
             Volatile.Write(ref _solvers, [.. _solvers, .. accepted.Solvers]);
+            Volatile.Write(ref _widgets, [.. _widgets, .. accepted.Widgets]);
             return accepted;
         }
     }
@@ -71,9 +84,11 @@ public sealed class PluginRegistry : IPluginRegistry
                 .ToArray();
             _factorKeys.ExceptWith(removed.Factors.Select(factor => factor.Key));
             _solverKeys.ExceptWith(removed.Solvers.Select(solver => solver.Key));
+            _widgetKeys.ExceptWith(removed.Widgets.Select(widget => widget.Key));
             Volatile.Write(ref _plugins, remaining);
             Volatile.Write(ref _factors, remaining.SelectMany(plugin => plugin.Factors).ToArray());
             Volatile.Write(ref _solvers, remaining.SelectMany(plugin => plugin.Solvers).ToArray());
+            Volatile.Write(ref _widgets, remaining.SelectMany(plugin => plugin.Widgets).ToArray());
             removed.LoadContext?.Unload();
             return true;
         }
@@ -84,6 +99,7 @@ public sealed class PluginRegistry : IPluginRegistry
         var warnings = candidate.Warnings.ToList();
         var factors = candidate.Factors.Where(factor => Claim(() => factor.Key, factor, "factor", _factorKeys, warnings)).ToList();
         var solvers = candidate.Solvers.Where(solver => Claim(() => solver.Key, solver, "solver", _solverKeys, warnings)).ToList();
+        var widgets = candidate.Widgets.Where(widget => Claim(() => widget.Key, widget, "widget", _widgetKeys, warnings)).ToList();
 
         return new LoadedPlugin
         {
@@ -92,6 +108,8 @@ public sealed class PluginRegistry : IPluginRegistry
             Version = candidate.Version,
             Factors = factors,
             Solvers = solvers,
+            Widgets = widgets,
+            SettingsProvider = candidate.SettingsProvider,
             Warnings = warnings,
             LoadContext = candidate.LoadContext
         };

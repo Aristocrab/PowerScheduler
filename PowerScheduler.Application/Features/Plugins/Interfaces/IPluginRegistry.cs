@@ -22,6 +22,11 @@ public interface IPluginRegistry
     IReadOnlyList<IScheduleSolver> Solvers { get; }
 
     /// <summary>
+    /// The dashboard widgets of all loaded plugins.
+    /// </summary>
+    IReadOnlyList<IDashboardWidget> Widgets { get; }
+
+    /// <summary>
     /// Adds a plugin. Components with an invalid or already used key are left out and reported as warnings
     /// of the returned plugin, which holds only what was accepted.
     /// </summary>
@@ -30,6 +35,8 @@ public interface IPluginRegistry
     bool IsFactorKeyTaken(string key);
 
     bool IsSolverKeyTaken(string key);
+
+    bool IsWidgetKeyTaken(string key);
 
     bool Unregister(string fileName);
 }

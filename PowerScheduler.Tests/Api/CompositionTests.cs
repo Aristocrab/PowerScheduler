@@ -39,6 +39,7 @@ public sealed class CompositionTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddMemoryCache();
         services.AddOptions();
         services.AddSingleton<IClock>(SystemClock.Instance);
         services.AddDbContext<AppDbContext>(options =>
@@ -83,6 +84,8 @@ public sealed class CompositionTests
         resolver.GetRequiredService<IAlgorithmsService>().ShouldNotBeNull();
         resolver.GetRequiredService<ICapacityService>().ShouldBeOfType<CapacityService>();
         resolver.GetRequiredService<ISettingsService>().ShouldBeOfType<SettingsService>();
+        resolver.GetRequiredService<IPluginSettingsService>().ShouldBeOfType<PluginSettingsService>();
+        resolver.GetRequiredService<IPluginWidgetsService>().ShouldBeOfType<PluginWidgetsService>();
         resolver.GetRequiredService<IValidator<UpdateRegionCapacityRequest>>().ShouldNotBeNull();
     }
 

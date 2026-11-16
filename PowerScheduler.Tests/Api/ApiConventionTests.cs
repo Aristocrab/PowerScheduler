@@ -61,7 +61,8 @@ public sealed class ApiConventionTests
             typeof(PluginsController),
             typeof(UsersController),
             typeof(CapacityController),
-            typeof(SettingsController)
+            typeof(SettingsController),
+            typeof(PluginSettingsController)
         };
 
         var protectedReads = Controllers
@@ -162,5 +163,25 @@ public sealed class ApiConventionTests
 
         reset.GetCustomAttribute<AuthorizeAttribute>()!.Roles.ShouldBe(ModeratorRoles);
         reset.GetCustomAttributes<HttpMethodAttribute>().SelectMany(a => a.HttpMethods).ShouldBe(["POST"]);
+    }
+
+    [Fact]
+    public void PluginSettingsController_StaffReadAndOnlyAdminsWrite()
+    {
+        var read = typeof(PluginSettingsController).GetMethod(nameof(PluginSettingsController.GetAsync));
+        var write = typeof(PluginSettingsController).GetMethod(nameof(PluginSettingsController.UpdateAsync));
+
+        read.ShouldNotBeNull().GetCustomAttribute<AuthorizeAttribute>().ShouldNotBeNull().Roles.ShouldBe("Moderator,Admin");
+        write.ShouldNotBeNull().GetCustomAttribute<AuthorizeAttribute>().ShouldNotBeNull().Roles.ShouldBe("Admin");
+    }
+
+    [Fact]
+    public void WidgetsController_IsOpenToEveryone()
+    {
+        typeof(WidgetsController).GetCustomAttribute<AuthorizeAttribute>().ShouldBeNull();
+        foreach (var action in Actions(typeof(WidgetsController)))
+        {
+            action.GetCustomAttribute<AuthorizeAttribute>().ShouldBeNull(action.Name);
+        }
     }
 }

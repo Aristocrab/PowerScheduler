@@ -53,4 +53,9 @@ public sealed class SchedulingProblem
     /// Not used by the generator; kept for plugin compatibility. See <see cref="OutageSlotsPerQueue"/>.
     /// </summary>
     public int MaxConcurrentQueues { get; init; } = 1;
+
+    /// <summary>
+    /// The settings an administrator set for the plugin this solver belongs to; empty when the plugin declares none.
+    /// </summary>
+    public PluginSettings Settings { get; init; } = PluginSettings.Empty;
 }

@@ -29,6 +29,11 @@ public sealed class FactorContext
     /// refuses every request.
     /// </summary>
     public HttpClient Http { get; init; } = DisabledHttp.Client;
+
+    /// <summary>
+    /// The settings an administrator set for the plugin this factor belongs to; empty when the plugin declares none.
+    /// </summary>
+    public PluginSettings Settings { get; init; } = PluginSettings.Empty;
 }
 
 internal static class DisabledHttp

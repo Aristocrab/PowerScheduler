@@ -29,6 +29,7 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
     private readonly IHttpClientFactory _httpClients;
     private readonly ILoggerFactory _loggerFactory;
     private readonly IPluginAvailabilityService _availability;
+    private readonly IPluginSettingsService _pluginSettings;
     private readonly ILogger<CalculationExecutionService> _logger;
 
     public CalculationExecutionService(
@@ -40,6 +41,7 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
         IHttpClientFactory httpClients,
         ILoggerFactory loggerFactory,
         IPluginAvailabilityService availability,
+        IPluginSettingsService pluginSettings,
         ILogger<CalculationExecutionService> logger)
     {
         _db = db;
@@ -50,6 +52,7 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
         _httpClients = httpClients;
         _loggerFactory = loggerFactory;
         _availability = availability;
+        _pluginSettings = pluginSettings;
         _logger = logger;
     }
 
@@ -228,7 +231,8 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
                 Constraints = [],
                 FactorScores = factorScores,
                 RequiredOutageLoadMw = required,
-                AllowCriticalCuts = settings.AllowCriticalCuts
+                AllowCriticalCuts = settings.AllowCriticalCuts,
+                Settings = await _pluginSettings.GetValuesForSolverAsync(job.SolverKey, cancellationToken)
             };
 
             var solution = await solver.SolveAsync(problem, cancellationToken);
@@ -308,9 +312,16 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
         // Factors do not depend on each other and some wait for a web service, so they run side by side.
         // Results are collected in the order of the weights, so scores and warnings stay deterministic.
         var zone = DateTimeZoneProviders.Tzdb[TimeZoneId];
-        var evaluations = weights
-            .Where(f => !disabledFactorKeys.Contains(f.Key))
-            .Select(factor => EvaluateFactorAsync(factor, implementations, region, zone, period, slots, cancellationToken))
+        // The settings are read one after another first: the factors below run side by side, the database context does not.
+        var active = weights.Where(f => !disabledFactorKeys.Contains(f.Key)).ToList();
+        var settingsByFactor = new Dictionary<string, PluginSettings>();
+        foreach (var factor in active)
+        {
+            settingsByFactor[factor.Key] = await _pluginSettings.GetValuesForFactorAsync(factor.Key, cancellationToken);
+        }
+
+        var evaluations = active
+            .Select(factor => EvaluateFactorAsync(factor, implementations, settingsByFactor[factor.Key], region, zone, period, slots, cancellationToken))
             .ToList();
         var results = await Task.WhenAll(evaluations);
 
@@ -334,6 +345,7 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
     private async Task<(WeightedFactorScores? Scores, string? Warning)> EvaluateFactorAsync(
         Factor factor,
         IReadOnlyDictionary<string, IScheduleFactor> implementations,
+        PluginSettings pluginSettings,
         Region region,
         DateTimeZone zone,
         Interval period,
@@ -354,7 +366,8 @@ public sealed class CalculationExecutionService : ICalculationExecutionService
             Period = period,
             Slots = slots,
             Logger = _loggerFactory.CreateLogger($"Plugin.{factor.Key}"),
-            Http = _httpClients.CreateClient(PluginHttp.ClientName)
+            Http = _httpClients.CreateClient(PluginHttp.ClientName),
+            Settings = pluginSettings
         };
 
         try
