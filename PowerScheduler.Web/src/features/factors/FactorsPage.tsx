@@ -1,4 +1,4 @@
-import { Button, Group, Slider, Stack, Switch, Table, Text } from '@mantine/core'
+import { Button, Group, NumberInput, Stack, Switch, Table, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -45,7 +45,7 @@ export function FactorsPage() {
           { header: t('plugins.source'), hideOnMobile: true, cell: (f) => <PluginSource plugin={f.plugin} /> },
           {
             header: t('factors.weight'),
-            width: '45%',
+            width: 320,
             cell: (f) => <WeightEditor key={`${f.id}-${f.weight.updatedAt}-${String(f.plugin?.enabled)}`} factor={f} />,
           },
         ]}
@@ -85,19 +85,18 @@ function WeightEditor({ factor }: { factor: Factor }) {
   return (
     <Stack gap={4}>
       <Group gap="md" wrap="nowrap">
-        <Slider
+        <NumberInput
           value={value}
-          onChange={setValue}
+          onChange={(v) => setValue(typeof v === 'number' ? v : 0)}
           min={0}
           max={1}
           step={0.05}
-          flex={1}
+          decimalScale={2}
+          fixedDecimalScale
           disabled={!enabled || offByPlugin}
-          label={(v) => v.toFixed(2)}
+          aria-label={t('factors.weight')}
+          w={110}
         />
-        <Text size="sm" className="ps-mono" w={36}>
-          {value.toFixed(2)}
-        </Text>
         <Switch
           checked={enabled}
           onChange={(e) => setEnabled(e.currentTarget.checked)}
