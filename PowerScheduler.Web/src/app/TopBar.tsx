@@ -1,7 +1,6 @@
 import {
   Burger,
   Button,
-  Divider,
   Group,
   Menu,
   SegmentedControl,
@@ -110,7 +109,6 @@ export function AccountControls({ stacked = false }: { stacked?: boolean }) {
   if (stacked) {
     return (
       <>
-        <Divider />
         <Group>{language}</Group>
         {username && role ? (
           <Group justify="space-between" wrap="nowrap" className="ps-account">
