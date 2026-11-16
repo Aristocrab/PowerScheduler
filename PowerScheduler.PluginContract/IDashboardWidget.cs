@@ -58,6 +58,9 @@ public sealed class RegionSnapshot
     /// <summary>The region name in Ukrainian.</summary>
     public required string Name { get; init; }
 
+    /// <summary>The region name in English; the Ukrainian one when there is no translation.</summary>
+    public string? NameEnglish { get; init; }
+
     public required int QueueCount { get; init; }
 
     public required int QueuesWithoutPowerNow { get; init; }

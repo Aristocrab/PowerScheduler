@@ -124,15 +124,23 @@ public static class PluginLoader
                 LocalizedNames.FromComponent(widget.DisplayNames, $"Widget '{widget.Key}'");
             }
 
+            // Two settings classes would be ambiguous, so the plugin simply gets none (and a warning says why).
+            IPluginSettings? settingsProvider = null;
             if (settingsProviders.Count > 1)
             {
-                throw new InvalidOperationException("A plugin can declare its settings in one class only.");
+                warnings.Add("The plugin declares settings in more than one class, so none of them are used: keep one class that implements IPluginSettings.");
             }
-
-            var settingsProvider = settingsProviders.FirstOrDefault();
-            if (settingsProvider is not null)
+            else if (settingsProviders.Count == 1)
             {
-                PluginSettingsRules.Validate(settingsProvider);
+                try
+                {
+                    PluginSettingsRules.Validate(settingsProviders[0]);
+                    settingsProvider = settingsProviders[0];
+                }
+                catch (InvalidOperationException exception)
+                {
+                    warnings.Add($"The plugin settings were skipped: {exception.Message}");
+                }
             }
 
             return new LoadedPlugin

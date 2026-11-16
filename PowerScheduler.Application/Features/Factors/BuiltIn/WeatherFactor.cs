@@ -38,6 +38,8 @@ public sealed class WeatherFactor : IScheduleFactor
     public async Task<FactorResult> EvaluateAsync(FactorContext context, CancellationToken cancellationToken)
     {
         var forecasts = await LoadForecastsAsync(context, cancellationToken);
+        var comfort = context.Settings.GetNumber(WeatherSettings.ComfortKey) ?? ComfortTemperatureCelsius;
+        var extreme = context.Settings.GetNumber(WeatherSettings.DeviationKey) ?? ExtremeDeviationCelsius;
 
         return new FactorResult
         {
@@ -46,16 +48,19 @@ public sealed class WeatherFactor : IScheduleFactor
                 .Select(slot => new SlotScore
                 {
                     SlotIndex = slot.Index,
-                    Tolerance = ScoreSlot(slot, forecasts)
+                    Tolerance = ScoreSlot(slot, forecasts, comfort, extreme)
                 })
                 .ToList()
         };
     }
 
-    public static double ToleranceForTemperature(double temperatureCelsius)
+    public static double ToleranceForTemperature(double temperatureCelsius) =>
+        ToleranceForTemperature(temperatureCelsius, ComfortTemperatureCelsius, ExtremeDeviationCelsius);
+
+    public static double ToleranceForTemperature(double temperatureCelsius, double comfortCelsius, double extremeDeviationCelsius)
     {
-        var deviation = Math.Abs(temperatureCelsius - ComfortTemperatureCelsius);
-        return 1.0 - Math.Clamp(deviation / ExtremeDeviationCelsius, 0.0, 1.0);
+        var deviation = Math.Abs(temperatureCelsius - comfortCelsius);
+        return 1.0 - Math.Clamp(deviation / Math.Max(extremeDeviationCelsius, 1.0), 0.0, 1.0);
     }
 
     private async Task<IReadOnlyList<WeatherForecast>> LoadForecastsAsync(
@@ -74,7 +79,7 @@ public sealed class WeatherFactor : IScheduleFactor
         }
     }
 
-    private static double ScoreSlot(SlotDescriptor slot, IReadOnlyList<WeatherForecast> forecasts)
+    private static double ScoreSlot(SlotDescriptor slot, IReadOnlyList<WeatherForecast> forecasts, double comfort, double extreme)
     {
         if (forecasts.Count == 0)
         {
@@ -85,7 +90,7 @@ public sealed class WeatherFactor : IScheduleFactor
         var nearest = forecasts.MinBy(f => SlotTime.Distance(f.Time, midpoint));
 
         return nearest is not null && SlotTime.Distance(nearest.Time, midpoint) <= MaxForecastDistance
-            ? ToleranceForTemperature(nearest.TemperatureCelsius)
+            ? ToleranceForTemperature(nearest.TemperatureCelsius, comfort, extreme)
             : NeutralTolerance;
     }
 }

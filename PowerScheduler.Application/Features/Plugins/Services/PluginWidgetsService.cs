@@ -8,6 +8,7 @@ using PowerScheduler.Application.Features.Overview.Services;
 using PowerScheduler.Application.Features.Plugins.Dtos;
 using PowerScheduler.Application.Features.Plugins.Interfaces;
 using PowerScheduler.Application.Features.Plugins.Loading;
+using PowerScheduler.Domain.Entities;
 using PowerScheduler.PluginContract;
 
 namespace PowerScheduler.Application.Features.Plugins.Services;
@@ -34,6 +35,7 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
     private readonly ILogger<PluginWidgetsService> _logger;
     private readonly IMemoryCache _cache;
     private readonly IClock _clock;
+    private readonly IReadOnlyList<BuiltInPluginExtension> _builtIns;
 
     public PluginWidgetsService(
         AppDbContext db,
@@ -44,7 +46,8 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
         ILoggerFactory loggerFactory,
         ILogger<PluginWidgetsService> logger,
         IMemoryCache cache,
-        IClock clock)
+        IClock clock,
+        IEnumerable<BuiltInPluginExtension> builtIns)
     {
         _db = db;
         _registry = registry;
@@ -55,6 +58,7 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
         _logger = logger;
         _cache = cache;
         _clock = clock;
+        _builtIns = [.. builtIns];
     }
 
     public static string CacheKey(string widgetKey, string language) => $"widget:{widgetKey}:{language}";
@@ -64,14 +68,14 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
         var enabled = await EnabledPluginsAsync(cancellationToken);
         var result = new List<WidgetDescriptorResponse>();
 
-        foreach (var loaded in _registry.Plugins)
+        foreach (var owner in Owners())
         {
-            if (!enabled.TryGetValue(loaded.FileName, out var plugin))
+            if (!enabled.TryGetValue(owner.FileName, out var plugin))
             {
                 continue;
             }
 
-            foreach (var widget in loaded.Widgets)
+            foreach (var widget in owner.Widgets)
             {
                 result.Add(new WidgetDescriptorResponse
                 {
@@ -93,7 +97,7 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
             ? PluginLanguages.English
             : PluginLanguages.Ukrainian;
 
-        var owner = _registry.Plugins.FirstOrDefault(p => p.Widgets.Any(w => w.Key == key));
+        var owner = Owners().FirstOrDefault(candidate => candidate.Widgets.Any(widget => widget.Key == key));
         if (owner is null)
         {
             return null;
@@ -105,7 +109,7 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
             return null;
         }
 
-        var widget = owner.Widgets.First(w => w.Key == key);
+        var widget = owner.Widgets.First(candidate => candidate.Key == key);
         var cacheKey = CacheKey(key, language);
         if (_cache.TryGetValue(cacheKey, out WidgetDataResponse? cached) && cached is not null)
         {
@@ -117,8 +121,36 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
         return response;
     }
 
+    /// <summary>A plugin that has widgets: a loaded DLL or a built-in plugin.</summary>
+    private sealed class WidgetOwner
+    {
+        public WidgetOwner(string fileName, IReadOnlyList<IDashboardWidget> widgets, LoadedPlugin? loaded, string? builtInKey)
+        {
+            FileName = fileName;
+            Widgets = widgets;
+            Loaded = loaded;
+            BuiltInKey = builtInKey;
+        }
+
+        public string FileName { get; }
+
+        public IReadOnlyList<IDashboardWidget> Widgets { get; }
+
+        public LoadedPlugin? Loaded { get; }
+
+        public string? BuiltInKey { get; }
+    }
+
+    private IEnumerable<WidgetOwner> Owners() =>
+        _registry.Plugins
+            .Where(plugin => plugin.Widgets.Count > 0)
+            .Select(plugin => new WidgetOwner(plugin.FileName, plugin.Widgets, plugin, null))
+            .Concat(_builtIns
+                .Where(extension => extension.Widgets.Count > 0)
+                .Select(extension => new WidgetOwner(Plugin.BuiltInFilePrefix + extension.PluginKey, extension.Widgets, null, extension.PluginKey)));
+
     private async Task<WidgetDataResponse> BuildAsync(
-        LoadedPlugin owner,
+        WidgetOwner owner,
         IDashboardWidget widget,
         string language,
         CancellationToken cancellationToken)
@@ -130,7 +162,9 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
                 Language = language,
                 Now = _clock.GetCurrentInstant(),
                 Regions = await SnapshotAsync(cancellationToken),
-                Settings = await _settings.GetValuesAsync(owner, cancellationToken),
+                Settings = owner.Loaded is not null
+                    ? await _settings.GetValuesAsync(owner.Loaded, cancellationToken)
+                    : await _settings.GetValuesForBuiltInAsync(owner.BuiltInKey ?? string.Empty, cancellationToken),
                 Logger = _loggerFactory.CreateLogger($"Plugin.{widget.Key}"),
                 Http = _httpClients.CreateClient(PluginHttp.ClientName)
             };
@@ -165,7 +199,7 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
 
     private static WidgetDataResponse Failed(string key) => new() { Key = key, Status = "error" };
 
-    private async Task<Dictionary<string, Domain.Entities.Plugin>> EnabledPluginsAsync(CancellationToken cancellationToken) =>
+    private async Task<Dictionary<string, Plugin>> EnabledPluginsAsync(CancellationToken cancellationToken) =>
         (await _db.Plugins.AsNoTracking().Where(p => p.Enabled && p.Loaded).ToListAsync(cancellationToken))
         .ToDictionary(p => p.FileName, StringComparer.OrdinalIgnoreCase);
 
@@ -185,6 +219,7 @@ public sealed class PluginWidgetsService : IPluginWidgetsService
             {
                 Code = region.Code,
                 Name = region.Name,
+                NameEnglish = RegionEnglishNames.For(region.Code, region.Name),
                 QueueCount = queues.Count,
                 QueuesWithoutPowerNow = region.QueuesWithoutPowerNow,
                 OutageLoadMw = queues.Where(queue => queue.IsOutageNow).Sum(queue => queue.LoadMw),

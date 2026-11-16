@@ -18,7 +18,10 @@ public static class PluginServiceCollectionExtensions
 
     public static IServiceCollection AddPlugins(this IServiceCollection services, IReadOnlyList<LoadedPlugin> candidates)
     {
-        var registry = new PluginRegistry(RegisteredKeys<IScheduleFactor>(services), RegisteredKeys<IScheduleSolver>(services));
+        var registry = new PluginRegistry(
+            RegisteredKeys<IScheduleFactor>(services),
+            RegisteredKeys<IScheduleSolver>(services),
+            BuiltInPluginCatalog.All.SelectMany(descriptor => descriptor.WidgetKeys));
         foreach (var candidate in candidates)
         {
             registry.Register(candidate);

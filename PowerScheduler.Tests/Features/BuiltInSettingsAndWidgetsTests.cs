@@ -1,0 +1,281 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NodaTime;
+using PowerScheduler.Application.Features.Factors;
+using PowerScheduler.Application.Features.Factors.BuiltIn;
+using PowerScheduler.Application.Features.Factors.Interfaces;
+using PowerScheduler.Application.Features.Plugins;
+using PowerScheduler.Application.Features.Plugins.Loading;
+using PowerScheduler.Application.Features.Plugins.Services;
+using PowerScheduler.PluginContract;
+using Shouldly;
+
+namespace PowerScheduler.Tests.Features;
+
+public sealed class BuiltInSettingsAndWidgetsTests
+{
+    private static readonly Instant Midnight = Instant.FromUtc(2026, 1, 15, 0, 0);
+
+    private static FactorContext DayOfHours(PluginSettings? settings = null) => new()
+    {
+        RegionId = Guid.NewGuid(),
+        RegionCode = "UA-46",
+        TimeZone = DateTimeZone.Utc,
+        Period = new Interval(Midnight, Midnight.Plus(Duration.FromHours(24))),
+        Slots =
+        [
+            .. Enumerable.Range(0, 24).Select(hour => new SlotDescriptor
+            {
+                Index = hour,
+                Interval = new Interval(Midnight.Plus(Duration.FromHours(hour)), Midnight.Plus(Duration.FromHours(hour + 1)))
+            })
+        ],
+        Settings = settings ?? PluginSettings.Empty
+    };
+
+    private static PluginSettings Settings(params (string Key, string Value)[] values) =>
+        new(values.ToDictionary(pair => pair.Key, pair => pair.Value));
+
+    // ---- night hours ----
+
+    [Theory]
+    [InlineData(23, 22, 6, true)]
+    [InlineData(3, 22, 6, true)]
+    [InlineData(12, 22, 6, false)]
+    [InlineData(6, 22, 6, false)]
+    [InlineData(22, 22, 6, true)]
+    [InlineData(1, 0, 5, true)]
+    [InlineData(5, 0, 5, false)]
+    [InlineData(10, 8, 18, true)]
+    [InlineData(18, 8, 18, false)]
+    [InlineData(5, 7, 7, false)]
+    [InlineData(7, 7, 7, false)]
+    public void NightHours_TheNightMayRunThroughMidnight(int hour, int start, int end, bool expected)
+    {
+        NightHoursFactor.IsNight(hour, start, end).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task NightHours_UseTheStartAndEndFromTheSettings()
+    {
+        var factor = new NightHoursFactor();
+
+        var defaults = await factor.EvaluateAsync(DayOfHours(), TestContext.Current.CancellationToken);
+        var custom = await factor.EvaluateAsync(
+            DayOfHours(Settings((NightHoursSettings.StartHourKey, "20"), (NightHoursSettings.EndHourKey, "8"))),
+            TestContext.Current.CancellationToken);
+
+        defaults.Scores.Count(score => score.Tolerance > 0.5).ShouldBe(8);
+        custom.Scores.Count(score => score.Tolerance > 0.5).ShouldBe(12);
+        custom.Scores.Single(score => score.SlotIndex == 7).Tolerance.ShouldBe(1.0);
+        custom.Scores.Single(score => score.SlotIndex == 8).Tolerance.ShouldBe(0.0);
+        custom.Scores.Single(score => score.SlotIndex == 20).Tolerance.ShouldBe(1.0);
+    }
+
+    // ---- weather ----
+
+    [Fact]
+    public void Weather_TheCurveFollowsTheComfortAndTheDeviation()
+    {
+        WeatherFactor.ToleranceForTemperature(20).ShouldBe(1.0);
+        WeatherFactor.ToleranceForTemperature(15, 15, 10).ShouldBe(1.0);
+        WeatherFactor.ToleranceForTemperature(25, 15, 10).ShouldBe(0.0);
+        WeatherFactor.ToleranceForTemperature(20, 15, 10).ShouldBe(0.5, 1e-9);
+        WeatherFactor.ToleranceForTemperature(-30, 15, 10).ShouldBe(0.0);
+    }
+
+    [Fact]
+    public async Task Weather_TheFactorUsesTheSettings()
+    {
+        var provider = new FakeWeatherProvider(("UA-46", 10.0));
+        var factor = new WeatherFactor(provider, Microsoft.Extensions.Logging.Abstractions.NullLogger<WeatherFactor>.Instance);
+
+        var byDefault = await factor.EvaluateAsync(DayOfHours(), TestContext.Current.CancellationToken);
+        var strict = await factor.EvaluateAsync(
+            DayOfHours(Settings((WeatherSettings.ComfortKey, "10"), (WeatherSettings.DeviationKey, "5"))),
+            TestContext.Current.CancellationToken);
+
+        byDefault.Scores[12].Tolerance.ShouldBe(WeatherFactor.ToleranceForTemperature(10), 1e-9);
+        strict.Scores[12].Tolerance.ShouldBe(1.0);
+    }
+
+    // ---- what the built-in plugins declare ----
+
+    [Fact]
+    public void TheBuiltInSettingsAreValidDeclarations()
+    {
+        Should.NotThrow(() => PluginSettingsRules.Validate(new NightHoursSettings()));
+        Should.NotThrow(() => PluginSettingsRules.Validate(new WeatherSettings()));
+    }
+
+    [Fact]
+    public void TheBuiltInExtensionsAreRegisteredForTheirPlugins_AndTheCatalogKnowsTheWidget()
+    {
+        var provider = new ServiceCollection().AddBuiltInFactors().BuildServiceProvider();
+
+        var extensions = provider.GetServices<BuiltInPluginExtension>().ToList();
+
+        extensions.Select(extension => extension.PluginKey).ShouldBe([NightHoursFactor.FactorKey, WeatherFactor.FactorKey], ignoreOrder: true);
+        var weather = extensions.Single(extension => extension.PluginKey == WeatherFactor.FactorKey);
+        weather.Widgets.Select(widget => widget.Key).ShouldBe([WeatherWidget.WidgetKey]);
+        BuiltInPluginCatalog.All.Single(descriptor => descriptor.Key == WeatherFactor.FactorKey).WidgetKeys.ShouldBe([WeatherWidget.WidgetKey]);
+        foreach (var extension in extensions)
+        {
+            BuiltInPluginCatalog.All.ShouldContain(descriptor => descriptor.Key == extension.PluginKey);
+        }
+    }
+
+    [Fact]
+    public void APluginCannotTakeTheKeyOfABuiltInWidget()
+    {
+        var registry = new PluginRegistry([], [], BuiltInPluginCatalog.All.SelectMany(descriptor => descriptor.WidgetKeys));
+
+        registry.IsWidgetKeyTaken(WeatherWidget.WidgetKey).ShouldBeTrue();
+        var registered = registry.Register(new LoadedPlugin
+        {
+            FileName = "x.dll",
+            Name = PowerScheduler.Domain.Entities.Shared.LocalizedName.Create("x", "x"),
+            Version = "1",
+            Widgets = [new BorrowedKeyWidget()]
+        });
+
+        registered.Widgets.ShouldBeEmpty();
+    }
+
+    // ---- the weather widget ----
+
+    private static RegionSnapshot Region(string code, string name) => new()
+    {
+        Code = code,
+        Name = name,
+        NameEnglish = RegionEnglishNames.For(code, name),
+        QueueCount = 0,
+        QueuesWithoutPowerNow = 0,
+        OutageLoadMw = 0m,
+        Queues = []
+    };
+
+    private static WeatherWidget WidgetWith(FakeWeatherProvider weather)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IWeatherProvider>(weather);
+        return new WeatherWidget(services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>());
+    }
+
+    private static WidgetContext WidgetContextFor(string language, PluginSettings? settings, params RegionSnapshot[] regions) => new()
+    {
+        Language = language,
+        Now = Midnight.Plus(Duration.FromHours(12)),
+        Regions = regions,
+        Settings = settings ?? PluginSettings.Empty
+    };
+
+    [Fact]
+    public async Task WeatherWidget_ListsTheRegionsFurthestFromComfortFirst()
+    {
+        var widget = WidgetWith(new FakeWeatherProvider(("UA-46", 19.0), ("UA-30", -12.0), ("UA-51", 31.0)));
+
+        var content = await widget.BuildAsync(
+            WidgetContextFor("uk", null, Region("UA-46", "Львівська область"), Region("UA-30", "м. Київ"), Region("UA-51", "Одеська область")),
+            TestContext.Current.CancellationToken);
+
+        var table = content.ShouldBeOfType<TableWidgetContent>();
+        table.Columns.ShouldBe(["Регіон", "Зараз"]);
+        table.Rows.Select(row => row[0]).ShouldBe(["м. Київ", "Одеська область", "Львівська область"]);
+        table.Rows[0][1].ShouldBe("-12 °C");
+        table.Rows[1][1].ShouldBe("+31 °C");
+    }
+
+    [Fact]
+    public async Task WeatherWidget_WritesEnglishNamesInEnglish_AndHonoursTheRowLimit()
+    {
+        var widget = WidgetWith(new FakeWeatherProvider(("UA-46", 10.0), ("UA-30", 40.0), ("UA-51", -20.0)));
+
+        var content = await widget.BuildAsync(
+            WidgetContextFor(
+                "en",
+                Settings((WeatherSettings.RowsKey, "2")),
+                Region("UA-46", "Львівська область"),
+                Region("UA-30", "м. Київ"),
+                Region("UA-51", "Одеська область")),
+            TestContext.Current.CancellationToken);
+
+        var table = content.ShouldBeOfType<TableWidgetContent>();
+        table.Columns.ShouldBe(["Region", "Now"]);
+        table.Rows.Select(row => row[0]).ShouldBe(["Odesa Oblast", "Kyiv City"]);
+    }
+
+    [Fact]
+    public async Task WeatherWidget_SaysSoWhenThereIsNoForecast()
+    {
+        var widget = WidgetWith(new FakeWeatherProvider());
+
+        var content = await widget.BuildAsync(
+            WidgetContextFor("en", null, Region("UA-46", "Львівська область")),
+            TestContext.Current.CancellationToken);
+
+        content.ShouldBeOfType<TextWidgetContent>().Text.ShouldBe("No forecast is available right now.");
+    }
+
+    [Fact]
+    public async Task WeatherWidget_ARegionWhoseServiceFailsIsLeftOutInsteadOfBreakingTheWidget()
+    {
+        var widget = WidgetWith(new FakeWeatherProvider(("UA-46", 5.0)) { FailingCode = "UA-30" });
+
+        var content = await widget.BuildAsync(
+            WidgetContextFor("uk", null, Region("UA-46", "Львівська область"), Region("UA-30", "м. Київ")),
+            TestContext.Current.CancellationToken);
+
+        content.ShouldBeOfType<TableWidgetContent>().Rows.Select(row => row[0]).ShouldBe(["Львівська область"]);
+    }
+
+    [Fact]
+    public void RegionEnglishNames_FallBackToTheGivenName()
+    {
+        RegionEnglishNames.For("UA-46", "x").ShouldBe("Lviv Oblast");
+        RegionEnglishNames.For("ua_46", "x").ShouldBe("Lviv Oblast");
+        RegionEnglishNames.For("UA-99", "Невідомий").ShouldBe("Невідомий");
+    }
+
+    private sealed class BorrowedKeyWidget : IDashboardWidget
+    {
+        public string Key => WeatherWidget.WidgetKey;
+
+        public IReadOnlyDictionary<string, string> DisplayNames { get; } = new Dictionary<string, string>
+        {
+            [PluginLanguages.Ukrainian] = "x",
+            [PluginLanguages.English] = "x"
+        };
+
+        public Task<WidgetContent> BuildAsync(WidgetContext context, CancellationToken cancellationToken) =>
+            Task.FromResult<WidgetContent>(new TextWidgetContent { Text = "x" });
+    }
+
+    private sealed class FakeWeatherProvider : IWeatherProvider
+    {
+        private readonly Dictionary<string, double> _temperatures;
+
+        public FakeWeatherProvider(params (string Code, double Celsius)[] temperatures)
+        {
+            _temperatures = temperatures.ToDictionary(pair => pair.Code, pair => pair.Celsius);
+        }
+
+        public string? FailingCode { get; init; }
+
+        public Task<IReadOnlyList<WeatherForecast>> GetForecastAsync(string regionCode, Interval period, CancellationToken cancellationToken)
+        {
+            if (regionCode == FailingCode)
+            {
+                throw new HttpRequestException("down");
+            }
+
+            IReadOnlyList<WeatherForecast> forecasts = _temperatures.TryGetValue(regionCode, out var celsius)
+                ? Enumerable.Range(0, 24)
+                    .Select(hour => new WeatherForecast { Time = Midnight.Plus(Duration.FromHours(hour)), TemperatureCelsius = celsius })
+                    .ToList()
+                : [];
+            return Task.FromResult(forecasts);
+        }
+    }
+}

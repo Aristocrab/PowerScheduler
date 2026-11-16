@@ -8,7 +8,7 @@ public sealed class PluginRegistry : IPluginRegistry
     private readonly object _lock = new();
     private readonly HashSet<string> _factorKeys;
     private readonly HashSet<string> _solverKeys;
-    private readonly HashSet<string> _widgetKeys = [];
+    private readonly HashSet<string> _widgetKeys;
     private IReadOnlyList<LoadedPlugin> _plugins = [];
     private IReadOnlyList<IScheduleFactor> _factors = [];
     private IReadOnlyList<IScheduleSolver> _solvers = [];
@@ -16,10 +16,15 @@ public sealed class PluginRegistry : IPluginRegistry
 
     /// <param name="builtInFactorKeys">Keys the built-in factors already use; a plugin cannot take them.</param>
     /// <param name="builtInSolverKeys">Keys the built-in solvers already use; a plugin cannot take them.</param>
-    public PluginRegistry(IEnumerable<string> builtInFactorKeys, IEnumerable<string> builtInSolverKeys)
+    /// <param name="builtInWidgetKeys">Keys the built-in widgets already use; a plugin cannot take them.</param>
+    public PluginRegistry(
+        IEnumerable<string> builtInFactorKeys,
+        IEnumerable<string> builtInSolverKeys,
+        IEnumerable<string>? builtInWidgetKeys = null)
     {
         _factorKeys = [.. builtInFactorKeys];
         _solverKeys = [.. builtInSolverKeys];
+        _widgetKeys = [.. builtInWidgetKeys ?? []];
     }
 
     public IReadOnlyList<LoadedPlugin> Plugins => Volatile.Read(ref _plugins);

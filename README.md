@@ -449,6 +449,9 @@ the site draws them, so a plugin never ships markup or JavaScript.
   `Secret`), with names in both languages. Only an admin can change the values, staff can read them, and
   secrets are stored encrypted and never sent to the browser. Changing them rebuilds the schedules when the
   plugin has factors or algorithms. Values are kept when the plugin is switched off.
+- The built-in **Night hours** and **Weather** plugins use the same mechanism: night start and end hours, the
+  comfortable temperature and its extreme deviation, and a *Weather by region* widget (the regions furthest from
+  the comfortable temperature right now).
 - On the dashboard the **Widgets** button switches each widget (the built-in ones too) on and off. The choice is
   kept in the browser; a new widget appears switched on. The layout is fixed: built-in blocks first, then the
   plugin ones in order, one column on a phone.

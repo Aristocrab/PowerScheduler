@@ -22,16 +22,28 @@ public sealed class NightHoursFactor : IScheduleFactor
 
     public Task<FactorResult> EvaluateAsync(FactorContext context, CancellationToken cancellationToken)
     {
+        var start = HourSetting(context, NightHoursSettings.StartHourKey, NightStartHour);
+        var end = HourSetting(context, NightHoursSettings.EndHourKey, NightEndHour);
         var scores = context.Slots
             .Select(slot => new SlotScore
             {
                 SlotIndex = slot.Index,
-                Tolerance = IsNight(SlotTime.LocalMidpoint(slot, context.TimeZone).Hour) ? 1.0 : 0.0
+                Tolerance = IsNight(SlotTime.LocalMidpoint(slot, context.TimeZone).Hour, start, end) ? 1.0 : 0.0
             })
             .ToList();
 
         return Task.FromResult(new FactorResult { FactorKey = Key, Scores = scores });
     }
 
-    public static bool IsNight(int hour) => hour >= NightStartHour || hour < NightEndHour;
+    public static bool IsNight(int hour) => IsNight(hour, NightStartHour, NightEndHour);
+
+    /// <summary>
+    /// Whether <paramref name="hour"/> is in the night that starts at <paramref name="start"/> and ends at <paramref name="end"/>.
+    /// A night whose end is before its start runs through midnight; one with equal ends is empty.
+    /// </summary>
+    public static bool IsNight(int hour, int start, int end) =>
+        start < end ? hour >= start && hour < end : start > end && (hour >= start || hour < end);
+
+    private static int HourSetting(FactorContext context, string key, int fallback) =>
+        (int)Math.Clamp(context.Settings.GetNumber(key) ?? fallback, 0, 23);
 }

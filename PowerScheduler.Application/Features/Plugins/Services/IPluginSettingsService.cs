@@ -18,9 +18,12 @@ public interface IPluginSettingsService
     /// <summary>The values a plugin works with: its declared defaults overlaid with what an administrator set.</summary>
     Task<PluginSettings> GetValuesAsync(LoadedPlugin plugin, CancellationToken cancellationToken);
 
-    /// <summary>The settings of the plugin the factor belongs to; empty for a built-in factor.</summary>
+    /// <summary>The settings of a built-in plugin, by its key.</summary>
+    Task<PluginSettings> GetValuesForBuiltInAsync(string pluginKey, CancellationToken cancellationToken);
+
+    /// <summary>The settings of the plugin the factor belongs to (empty when it declares none).</summary>
     Task<PluginSettings> GetValuesForFactorAsync(string factorKey, CancellationToken cancellationToken);
 
-    /// <summary>The settings of the plugin the solver belongs to; empty for a built-in solver.</summary>
+    /// <summary>The settings of the plugin the solver belongs to (empty when it declares none).</summary>
     Task<PluginSettings> GetValuesForSolverAsync(string solverKey, CancellationToken cancellationToken);
 }

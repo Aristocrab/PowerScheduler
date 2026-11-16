@@ -12,7 +12,7 @@ public static class BuiltInPluginCatalog
 {
     public static IReadOnlyList<BuiltInPluginDescriptor> All { get; } =
     [
-        new BuiltInPluginDescriptor(WeatherFactor.FactorKey, WeatherFactor.Names, [WeatherFactor.FactorKey], []),
+        new BuiltInPluginDescriptor(WeatherFactor.FactorKey, WeatherFactor.Names, [WeatherFactor.FactorKey], [], [WeatherWidget.WidgetKey]),
         new BuiltInPluginDescriptor(PublicHolidaysFactor.FactorKey, PublicHolidaysFactor.Names, [PublicHolidaysFactor.FactorKey], []),
         new BuiltInPluginDescriptor(DayTypeFactor.FactorKey, DayTypeFactor.Names, [DayTypeFactor.FactorKey], []),
         new BuiltInPluginDescriptor(NightHoursFactor.FactorKey, NightHoursFactor.Names, [NightHoursFactor.FactorKey], []),
@@ -35,12 +35,14 @@ public sealed class BuiltInPluginDescriptor
         string key,
         IReadOnlyDictionary<string, string> names,
         string[] factorKeys,
-        string[] solverKeys)
+        string[] solverKeys,
+        string[]? widgetKeys = null)
     {
         Key = key;
         Name = LocalizedNames.FromComponent(names, $"Built-in plugin '{key}'");
         FactorKeys = factorKeys;
         SolverKeys = solverKeys;
+        WidgetKeys = widgetKeys ?? [];
     }
 
     public string Key { get; }
@@ -50,4 +52,7 @@ public sealed class BuiltInPluginDescriptor
     public string[] FactorKeys { get; }
 
     public string[] SolverKeys { get; }
+
+    /// <summary>The dashboard widgets the plugin provides; a plugin cannot take these keys.</summary>
+    public string[] WidgetKeys { get; }
 }

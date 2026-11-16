@@ -20,33 +20,35 @@ public sealed class PluginSettingsService : IPluginSettingsService
     private readonly ISecretProtector _secrets;
     private readonly IScheduleGenerationService _generation;
     private readonly IMemoryCache _cache;
+    private readonly IReadOnlyList<BuiltInPluginExtension> _builtIns;
 
     public PluginSettingsService(
         AppDbContext db,
         IPluginRegistry registry,
         ISecretProtector secrets,
         IScheduleGenerationService generation,
-        IMemoryCache cache)
+        IMemoryCache cache,
+        IEnumerable<BuiltInPluginExtension> builtIns)
     {
         _db = db;
         _registry = registry;
         _secrets = secrets;
         _generation = generation;
         _cache = cache;
+        _builtIns = [.. builtIns];
     }
 
     public async Task<IReadOnlyList<PluginSettingsSectionResponse>> GetSectionsAsync(CancellationToken cancellationToken)
     {
         var enabled = await _db.Plugins
             .AsNoTracking()
-            .Where(p => p.Enabled && p.Loaded && !p.IsBuiltIn)
+            .Where(p => p.Enabled && p.Loaded)
             .ToListAsync(cancellationToken);
 
         var sections = new List<PluginSettingsSectionResponse>();
         foreach (var plugin in enabled.OrderBy(p => p.Name.En, StringComparer.OrdinalIgnoreCase))
         {
-            var loaded = FindLoaded(plugin.FileName);
-            if (loaded?.SettingsProvider is { Fields.Count: > 0 } declaration)
+            if (DeclarationOf(plugin) is { Fields.Count: > 0 } declaration)
             {
                 sections.Add(await BuildSectionAsync(plugin, declaration, cancellationToken));
             }
@@ -62,8 +64,7 @@ public sealed class PluginSettingsService : IPluginSettingsService
     {
         var plugin = await _db.Plugins.AsNoTracking().FirstOrDefaultAsync(p => p.Id == pluginId, cancellationToken)
                      ?? throw new DomainException("The plugin was not found.");
-        var loaded = FindLoaded(plugin.FileName);
-        if (!plugin.Enabled || loaded is null || loaded.SettingsProvider is not { } declaration)
+        if (!plugin.Enabled || DeclarationOf(plugin) is not { } declaration)
         {
             throw new DomainException("This plugin has no settings to change.");
         }
@@ -133,7 +134,7 @@ public sealed class PluginSettingsService : IPluginSettingsService
         await _db.SaveChangesAsync(cancellationToken);
 
         // What the plugin's widgets showed was built with the old values.
-        foreach (var widget in loaded.Widgets)
+        foreach (var widget in WidgetsOf(plugin))
         {
             foreach (var language in PluginLanguages.All)
             {
@@ -142,7 +143,7 @@ public sealed class PluginSettingsService : IPluginSettingsService
         }
 
         // Factors and solvers read the settings too, so schedules built with them are out of date.
-        if (loaded.Factors.Count > 0 || loaded.Solvers.Count > 0)
+        if (plugin.FactorKeys.Length > 0 || plugin.SolverKeys.Length > 0)
         {
             await _generation.RequestAutomaticAsync(null, cancellationToken);
         }
@@ -151,15 +152,48 @@ public sealed class PluginSettingsService : IPluginSettingsService
         return await BuildSectionAsync(fresh, declaration, cancellationToken);
     }
 
-    public async Task<PluginSettings> GetValuesAsync(LoadedPlugin plugin, CancellationToken cancellationToken)
+    public Task<PluginSettings> GetValuesAsync(LoadedPlugin plugin, CancellationToken cancellationToken) =>
+        plugin.SettingsProvider is null
+            ? Task.FromResult(PluginSettings.Empty)
+            : ReadValuesAsync(plugin.SettingsProvider, plugin.FileName, cancellationToken);
+
+    public Task<PluginSettings> GetValuesForBuiltInAsync(string pluginKey, CancellationToken cancellationToken)
     {
-        if (plugin.SettingsProvider is null)
+        var settings = _builtIns.FirstOrDefault(extension => extension.PluginKey == pluginKey)?.Settings;
+        return settings is null
+            ? Task.FromResult(PluginSettings.Empty)
+            : ReadValuesAsync(settings, Plugin.BuiltInFilePrefix + pluginKey, cancellationToken);
+    }
+
+    public Task<PluginSettings> GetValuesForFactorAsync(string factorKey, CancellationToken cancellationToken)
+    {
+        var owner = _registry.Plugins.FirstOrDefault(p => p.Factors.Any(f => f.Key == factorKey));
+        if (owner is not null)
         {
-            return PluginSettings.Empty;
+            return GetValuesAsync(owner, cancellationToken);
         }
 
+        var builtIn = BuiltInPluginCatalog.All.FirstOrDefault(descriptor => descriptor.FactorKeys.Contains(factorKey));
+        return builtIn is null ? Task.FromResult(PluginSettings.Empty) : GetValuesForBuiltInAsync(builtIn.Key, cancellationToken);
+    }
+
+    public Task<PluginSettings> GetValuesForSolverAsync(string solverKey, CancellationToken cancellationToken)
+    {
+        var owner = _registry.Plugins.FirstOrDefault(p => p.Solvers.Any(s => s.Key == solverKey));
+        if (owner is not null)
+        {
+            return GetValuesAsync(owner, cancellationToken);
+        }
+
+        var builtIn = BuiltInPluginCatalog.All.FirstOrDefault(descriptor => descriptor.SolverKeys.Contains(solverKey));
+        return builtIn is null ? Task.FromResult(PluginSettings.Empty) : GetValuesForBuiltInAsync(builtIn.Key, cancellationToken);
+    }
+
+    /// <summary>The declared defaults overlaid with what an administrator set for the plugin stored under <paramref name="fileName"/>.</summary>
+    private async Task<PluginSettings> ReadValuesAsync(IPluginSettings declaration, string fileName, CancellationToken cancellationToken)
+    {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var field in plugin.SettingsProvider.Fields)
+        foreach (var field in declaration.Fields)
         {
             if (field.Default is not null)
             {
@@ -169,7 +203,7 @@ public sealed class PluginSettingsService : IPluginSettingsService
 
         var dbPluginId = await _db.Plugins
             .AsNoTracking()
-            .Where(p => p.FileName == plugin.FileName)
+            .Where(p => p.FileName == fileName)
             .Select(p => (Guid?)p.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (dbPluginId is null)
@@ -177,7 +211,7 @@ public sealed class PluginSettingsService : IPluginSettingsService
             return new PluginSettings(values);
         }
 
-        var declared = plugin.SettingsProvider.Fields.Select(field => field.Key).ToHashSet(StringComparer.Ordinal);
+        var declared = declaration.Fields.Select(field => field.Key).ToHashSet(StringComparer.Ordinal);
         var rows = await _db.PluginSettingValues
             .AsNoTracking()
             .Where(s => s.PluginId == dbPluginId)
@@ -194,17 +228,15 @@ public sealed class PluginSettingsService : IPluginSettingsService
         return new PluginSettings(values);
     }
 
-    public Task<PluginSettings> GetValuesForFactorAsync(string factorKey, CancellationToken cancellationToken)
-    {
-        var owner = _registry.Plugins.FirstOrDefault(p => p.Factors.Any(f => f.Key == factorKey));
-        return owner is null ? Task.FromResult(PluginSettings.Empty) : GetValuesAsync(owner, cancellationToken);
-    }
+    /// <summary>The settings the plugin declares: from its class when it is built in, from its DLL otherwise.</summary>
+    private IPluginSettings? DeclarationOf(Plugin plugin) =>
+        plugin.IsBuiltIn ? BuiltInOf(plugin)?.Settings : FindLoaded(plugin.FileName)?.SettingsProvider;
 
-    public Task<PluginSettings> GetValuesForSolverAsync(string solverKey, CancellationToken cancellationToken)
-    {
-        var owner = _registry.Plugins.FirstOrDefault(p => p.Solvers.Any(s => s.Key == solverKey));
-        return owner is null ? Task.FromResult(PluginSettings.Empty) : GetValuesAsync(owner, cancellationToken);
-    }
+    private IReadOnlyList<IDashboardWidget> WidgetsOf(Plugin plugin) =>
+        plugin.IsBuiltIn ? BuiltInOf(plugin)?.Widgets ?? [] : FindLoaded(plugin.FileName)?.Widgets ?? [];
+
+    private BuiltInPluginExtension? BuiltInOf(Plugin plugin) =>
+        _builtIns.FirstOrDefault(extension => plugin.FileName == Plugin.BuiltInFilePrefix + extension.PluginKey);
 
     private LoadedPlugin? FindLoaded(string fileName) =>
         _registry.Plugins.FirstOrDefault(p => string.Equals(p.FileName, fileName, StringComparison.OrdinalIgnoreCase));
