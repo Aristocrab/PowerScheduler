@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mantine/hooks'
 import { Alert, Group, Loader, Stack, Switch, Table, Text } from '@mantine/core'
 import { Dropzone } from '@mantine/dropzone'
 import { IconPuzzle, IconUpload } from '@tabler/icons-react'
@@ -17,6 +18,7 @@ import { PluginLink } from './PluginLink'
 
 export function PluginsPage() {
   const { t, i18n } = useTranslation()
+  const isMobile = useMediaQuery('(max-width: 48em)') ?? false
   const canCreateWithAi = useCanCreateWithAi()
   const client = useQueryClient()
   const [page, setPage] = usePageParam()
@@ -65,7 +67,7 @@ export function PluginsPage() {
         <Group justify="center" gap="md" mih={90} style={{ pointerEvents: 'none' }}>
           <IconUpload size={28} />
           <Stack gap={0}>
-            <Text>{t('plugins.dropHint')}</Text>
+            <Text>{t(isMobile ? 'plugins.dropHintMobile' : 'plugins.dropHint')}</Text>
             <Text size="xs" c="dimmed">
               {t('plugins.dropFormat')}
             </Text>

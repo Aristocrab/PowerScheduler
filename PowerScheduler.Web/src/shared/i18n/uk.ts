@@ -202,6 +202,7 @@ export const uk = {
   plugins: {
     info: 'Плагін',
     dropHint: 'Перетягніть DLL плагіна сюди або натисніть для вибору',
+    dropHintMobile: 'Натисніть, щоб вибрати DLL плагіна',
     dropFormat: 'Лише файли .dll',
     provides: 'Надає',
     source: 'Джерело',
