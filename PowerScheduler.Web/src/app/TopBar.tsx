@@ -92,25 +92,50 @@ export function TopBar({ navOpened, onToggleNav }: { navOpened: boolean; onToggl
 export function AccountControls({ stacked = false }: { stacked?: boolean }) {
   const { t, i18n } = useTranslation()
   const { username, role, clear } = useSession()
-  const size = stacked ? 'sm' : 'xs'
+
+  const language = (
+    <SegmentedControl
+      size="xs"
+      fullWidth={stacked}
+      value={i18n.language}
+      onChange={(value) => setLocale(value as Locale)}
+      data={[
+        { value: 'uk', label: 'UK' },
+        { value: 'en', label: 'EN' },
+      ]}
+    />
+  )
+
+  // In the sidebar there is no menu to open: the name and the logout button are right there.
+  if (stacked) {
+    return (
+      <>
+        {language}
+        {username && role ? (
+          <Group justify="space-between" wrap="nowrap" px={4}>
+            <Text size="sm" fw={500} truncate>
+              {username}
+            </Text>
+            <Button variant="default" size="compact-sm" onClick={clear}>
+              {t('topbar.logout')}
+            </Button>
+          </Group>
+        ) : (
+          <Button component={Link} to="/login" size="compact-md" fullWidth>
+            {t('topbar.login')}
+          </Button>
+        )}
+      </>
+    )
+  }
 
   return (
     <>
-      <SegmentedControl
-        size={size}
-        fullWidth={stacked}
-        value={i18n.language}
-        onChange={(value) => setLocale(value as Locale)}
-        data={[
-          { value: 'uk', label: 'UK' },
-          { value: 'en', label: 'EN' },
-        ]}
-      />
-
+      {language}
       {username && role ? (
-        <Menu position={stacked ? 'top' : 'bottom-end'} width={stacked ? 'target' : undefined}>
+        <Menu position="bottom-end">
           <Menu.Target>
-            <Button variant="default" size={size} fullWidth={stacked}>
+            <Button variant="default" size="xs">
               {username}
             </Button>
           </Menu.Target>
@@ -120,7 +145,7 @@ export function AccountControls({ stacked = false }: { stacked?: boolean }) {
           </Menu.Dropdown>
         </Menu>
       ) : (
-        <Button component={Link} to="/login" size={size} fullWidth={stacked}>
+        <Button component={Link} to="/login" size="xs">
           {t('topbar.login')}
         </Button>
       )}
