@@ -589,7 +589,7 @@ body,
 /* One gap for everything on the dashboard: between blocks, and between the key-figure cards. */
 .ps-dash,
 .ps-kpis {
-  --ps-dash-gap: var(--mantine-spacing-md);
+  --ps-dash-gap: var(--mantine-spacing-xs);
 }
 
 .ps-dash {
