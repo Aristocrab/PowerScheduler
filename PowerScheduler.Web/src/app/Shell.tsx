@@ -1,4 +1,5 @@
 import { AppShell, NavLink } from '@mantine/core'
+import { useDisclosure } from '@mantine/hooks'
 import { useTranslation } from 'react-i18next'
 import { Suspense, lazy, useEffect } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
@@ -16,6 +17,7 @@ export function Shell() {
   const role = useSession((s) => s.role)
   const location = useLocation()
   const navigate = useNavigate()
+  const [navOpened, { toggle: toggleNav, close: closeNav }] = useDisclosure(false)
 
   // Sets the browser tab title to "Page name / PowerScheduler" for each route.
   useEffect(() => {
@@ -39,12 +41,13 @@ export function Shell() {
       (location.pathname.startsWith('/regions/') ? 'pageTitles.regions' : null) ??
       'pageTitles.dashboard'
     document.title = `${t(key)} / PowerScheduler`
-  }, [location.pathname, t])
+    closeNav()
+  }, [location.pathname, t, closeNav])
 
   return (
-    <AppShell header={{ height: 56 }} navbar={{ width: SIDEBAR_WIDTH, breakpoint: 0 }} padding="md">
+    <AppShell header={{ height: 56 }} navbar={{ width: SIDEBAR_WIDTH, breakpoint: 'sm', collapsed: { mobile: !navOpened } }} padding={{ base: 'xs', sm: 'md' }}>
       <AppShell.Header>
-        <TopBar />
+        <TopBar navOpened={navOpened} onToggleNav={toggleNav} />
       </AppShell.Header>
       <AppShell.Navbar p="xs">
         {visibleNav(role).map((item) => {

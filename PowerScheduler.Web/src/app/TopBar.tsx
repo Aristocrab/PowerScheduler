@@ -1,4 +1,5 @@
 import {
+  Burger,
   Button,
   Group,
   Menu,
@@ -38,7 +39,7 @@ function Metric({ label, value, tone, width }: { label: string; value: string; t
   )
 }
 
-export function TopBar() {
+export function TopBar({ navOpened, onToggleNav }: { navOpened: boolean; onToggleNav: () => void }) {
   const { t, i18n } = useTranslation()
   const now = useNow()
   const overview = useOverview()
@@ -52,8 +53,9 @@ export function TopBar() {
   const clock = DateTime.fromMillis(now, { zone: ZONE }).toFormat('HH:mm:ss')
 
   return (
-    <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+    <Group h="100%" px={{ base: 'xs', sm: 'md' }} justify="space-between" wrap="nowrap">
       <Group gap="sm" wrap="nowrap">
+        <Burger opened={navOpened} onClick={onToggleNav} hiddenFrom="sm" size="sm" aria-label="Menu" />
         <Link to="/" style={{ textDecoration: 'none', color: 'inherit' }}>
           <Group gap={6} wrap="nowrap">
             <span className="ps-wordmark">
@@ -63,7 +65,7 @@ export function TopBar() {
         </Link>
       </Group>
 
-      <Group gap="xl" wrap="nowrap">
+      <Group gap="xl" wrap="nowrap" visibleFrom="md">
         <Metric label={t('topbar.withoutPower')} value={withoutPower === undefined || totalQueues === undefined ? '—' : `${withoutPower}/${totalQueues}`} tone={withoutPower ? 'alert' : undefined} width={8} />
         <Metric label={t('topbar.outageLoad')} value={regions.data ? `${outage.toFixed(1)} ${t('common.mw')}` : '—'} width={12} />
       </Group>
@@ -92,7 +94,7 @@ export function TopBar() {
         {username && role ? (
           <Menu position="bottom-end">
             <Menu.Target>
-              <Button variant="default" size="xs">
+              <Button variant="default" size="xs" maw={{ base: 110, sm: "none" }}>
                 {username}
               </Button>
             </Menu.Target>
