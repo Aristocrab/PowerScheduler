@@ -62,7 +62,7 @@ export function DashboardPage() {
   const nothingShown = BUILT_IN.every((key) => !shown(key)) && visiblePlugin.length === 0
 
   return (
-    <Stack gap="lg">
+    <Stack gap="md">
       <Group justify="space-between" gap="xs">
         <Title order={2}>{t('dashboard.title')}</Title>
         <WidgetPickerButton opened={pickerOpened} onToggle={() => setPickerOpened((current) => !current)} />
