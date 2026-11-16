@@ -33,7 +33,6 @@ export function CapacityPage() {
           { header: t('common.region'), cell: (r) => r.name },
           {
             header: t('capacity.totalLoad'),
-            hideOnMobile: true,
             cell: (r) => (
               <span className="ps-mono">
                 {Number(r.totalLoadMw).toFixed(1)} {t('common.mw')}
@@ -42,10 +41,10 @@ export function CapacityPage() {
           },
           {
             header: t('capacity.capacity'),
-            width: { base: 'auto', sm: 260 },
+            width: 260,
             cell: (r) => <CapacityEditor key={`${r.regionId}-${String(r.capacityMw)}`} row={r} />,
           },
-          { header: t('common.status'), hideOnMobile: true, cell: (r) => <State row={r} /> },
+          { header: t('common.status'), cell: (r) => <State row={r} /> },
         ]}
       />
     </Stack>
@@ -85,7 +84,7 @@ function CapacityEditor({ row }: { row: RegionCapacity }) {
   const dirty = next !== (saved === '' ? null : saved)
 
   return (
-    <Group gap="xs">
+    <Group gap="xs" wrap="nowrap">
       <NumberInput
         value={value}
         onChange={setValue}
@@ -95,7 +94,7 @@ function CapacityEditor({ row }: { row: RegionCapacity }) {
         rightSection={<Text size="xs" c="dimmed">{t('common.mw')}</Text>}
         rightSectionWidth={44}
         aria-label={t('capacity.capacity')}
-        w={{ base: 112, sm: 150 }}
+        w={150}
       />
       <Button size="xs" disabled={!dirty} loading={save.isPending} onClick={() => save.mutate(next)}>
         {t('common.save')}

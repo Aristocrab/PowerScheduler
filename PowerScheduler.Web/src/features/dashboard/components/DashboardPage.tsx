@@ -50,7 +50,7 @@ export function DashboardPage() {
           <Stack gap="lg">
             <QueryState query={overview}>
               {(data) => (
-                <Group grow gap="xs" wrap="nowrap" align="stretch">
+                <Group grow gap="sm" align="stretch">
                   <Kpi label={t('dashboard.queuesWithoutPower')} value={data.queuesWithoutPowerNow} accent />
                   <Kpi label={t('dashboard.regions')} value={data.regionCount} />
                   <Kpi label={t('dashboard.queues')} value={data.consumerQueueCount} />
@@ -100,7 +100,7 @@ function Kpi({ label, value, accent = false }: { label: string; value: number; a
   return (
     // The cards share one row height; the number is pinned to the bottom so the numbers line up
     // whatever the length of the label above them.
-    <Card withBorder p={{ base: 'sm', sm: 'md' }} miw={{ base: 96, sm: 120 }} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
+    <Card withBorder p="md" miw={120} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
       <Text size="xs" c="dimmed">
         {label}
       </Text>

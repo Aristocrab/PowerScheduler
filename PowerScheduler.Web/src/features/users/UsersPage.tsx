@@ -52,7 +52,7 @@ export function UsersPage() {
               </StatusText>
             ),
           },
-          { header: t('users.created'), hideOnMobile: true, cell: (u) => formatDateTime(u.createdAt, i18n.language) },
+          { header: t('users.created'), cell: (u) => formatDateTime(u.createdAt, i18n.language) },
           {
             header: t('common.actions'),
             width: 80,

@@ -1,5 +1,5 @@
 import { useMediaQuery } from '@mantine/hooks'
-import { Group, Pagination, Table, Text, type StyleProp } from '@mantine/core'
+import { Group, Pagination, Table, Text } from '@mantine/core'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,7 +9,7 @@ import { QueryState } from './QueryState'
 export interface Column<T> {
   header: string
   cell: (row: T) => ReactNode
-  width?: StyleProp<number | string>
+  width?: number | string
   /** Hide this (secondary) column below the `sm` breakpoint. */
   hideOnMobile?: boolean
 }
@@ -46,7 +46,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appen
                 {t('common.empty')}
               </Text>
             ) : (
-              <Table.ScrollContainer minWidth={isMobile ? 0 : 600}>
+              <Table.ScrollContainer minWidth={420}>
                 <Table highlightOnHover withRowBorders={false} verticalSpacing="sm">
                   <Table.Thead>
                     <Table.Tr>
