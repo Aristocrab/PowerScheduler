@@ -1,6 +1,7 @@
 import { Box, Group, Paper, Text } from '@mantine/core'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useRegionLabel } from '@/shared/i18n/regionName'
 import type { RegionMap } from '@/shared/api/types'
 import { BANDS, darken, MAP_SEPARATOR, NO_DATA_FILL, regionColour, SELECTED_STROKE } from '../colour'
 import { joinRegions, normalizeRegionCode, outageLoadMw, outageShare, totalQueues } from '../regionCode'
@@ -14,6 +15,7 @@ interface Props {
 
 export function UkraineMap({ regions, selectedId, onSelect }: Props) {
   const { t } = useTranslation()
+  const label = useRegionLabel()
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const { matched } = useMemo(() => joinRegions(regions, SHAPES), [regions])
   const hovered = regions.find((r) => r.regionId === hoveredId) ?? null
@@ -47,7 +49,7 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
                 if (entry && (e.key === 'Enter' || e.key === ' ')) onSelect(entry.region.regionId)
               }}
             >
-              <title>{entry ? entry.region.name : shape.name}</title>
+              <title>{entry ? label(entry.region) : shape.name}</title>
             </path>
           )
         })}
@@ -56,7 +58,7 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
       {hovered && (
         <Paper pos="absolute" top={8} left={8} p="xs" shadow="sm" style={{ pointerEvents: 'none' }}>
           <Text fw={600} size="sm">
-            {hovered.name}
+            {label(hovered)}
           </Text>
           <Text size="xs" c="dimmed">
             {t('dashboard.queuesWithoutPower')}: <span className="ps-mono">{hovered.queuesWithoutPowerNow} / {totalQueues(hovered)}</span>

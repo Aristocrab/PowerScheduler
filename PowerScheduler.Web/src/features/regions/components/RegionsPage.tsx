@@ -1,5 +1,6 @@
 import { Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { useRegionLabel } from '@/shared/i18n/regionName'
 import { Link } from 'react-router'
 import { DataTable } from '@/shared/ui/DataTable'
 import { PageHeader } from '@/shared/ui/PageHeader'
@@ -9,6 +10,7 @@ import { useRegionList } from '../api'
 /** Regions are a fixed set created by the system: the list is read-only. */
 export function RegionsPage() {
   const { t } = useTranslation()
+  const label = useRegionLabel()
   const [page, setPage] = usePageParam()
   const list = useRegionList(page)
 
@@ -24,7 +26,7 @@ export function RegionsPage() {
         onPageChange={setPage}
         rowKey={(r) => r.id}
         columns={[
-          { header: t('common.name'), cell: (r) => <Link to={`/regions/${r.id}`}>{r.name}</Link> },
+          { header: t('common.name'), cell: (r) => <Link to={`/regions/${r.id}`}>{label(r)}</Link> },
           {
             header: t('regions.code'),
             cell: (r) => (

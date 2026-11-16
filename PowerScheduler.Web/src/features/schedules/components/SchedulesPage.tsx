@@ -2,6 +2,7 @@ import { Alert, Button, Card, SimpleGrid, Stack, Text, UnstyledButton } from '@m
 import { notifications } from '@mantine/notifications'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useRegionLabel } from '@/shared/i18n/regionName'
 import { Link } from 'react-router'
 import { useRegionMaps } from '@/features/dashboard/api/queries'
 import { regionColour } from '@/features/dashboard/colour'
@@ -16,6 +17,7 @@ import { useGenerateSchedules } from '../api'
 /** Every region as a card; a click opens that region's schedule for a day. */
 export function SchedulesPage() {
   const { t } = useTranslation()
+  const label = useRegionLabel()
   const regions = useRegions()
   const maps = useRegionMaps()
   const generate = useGenerateSchedules()
@@ -61,7 +63,7 @@ export function SchedulesPage() {
               return (
                 <UnstyledButton key={region.id} component={Link} to={`/schedules/${region.id}`}>
                   <Card className="ps-region-card">
-                    <Text fw={600}>{region.name}</Text>
+                    <Text fw={600}>{label(region)}</Text>
                     <Text size="sm" c="dimmed" mt={4}>
                       <span
                         className="ps-dot"

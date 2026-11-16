@@ -1,6 +1,7 @@
 import { Alert, Card, Grid, Group, Stack, Text, Title } from '@mantine/core'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useRegionLabel } from '@/shared/i18n/regionName'
 import { useSearchParams } from 'react-router'
 import type { RegionMap } from '@/shared/api/types'
 import { QueryState } from '@/shared/ui/QueryState'
@@ -80,6 +81,7 @@ function MapSection({
   onSelect: (id: string | null) => void
 }) {
   const { t } = useTranslation()
+  const label = useRegionLabel()
   const selected = items.find((r) => r.regionId === selectedId) ?? null
   const unmatched = useMemo(() => joinRegions(items, SHAPES).unmatched, [items])
 
@@ -88,7 +90,7 @@ function MapSection({
       <UkraineMap regions={items} selectedId={selectedId} onSelect={onSelect} />
       {unmatched.length > 0 && (
         <Alert mt="sm" color="yellow" variant="light" title={t('dashboard.unmatched')}>
-          {unmatched.map((r) => `${r.name} (${r.code})`).join(', ')}
+          {unmatched.map((r) => `${label(r)} (${r.code})`).join(', ')}
         </Alert>
       )}
       <RegionDrawer region={selected} onClose={() => onSelect(null)} />

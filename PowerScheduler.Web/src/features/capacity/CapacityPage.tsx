@@ -2,6 +2,7 @@ import { Button, Group, NumberInput, Stack, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useRegionLabel } from '@/shared/i18n/regionName'
 import { api } from '@/shared/api/http'
 import type { PagedResult, RegionCapacity } from '@/shared/api/types'
 import { DataTable } from '@/shared/ui/DataTable'
@@ -12,6 +13,7 @@ import { StatusText } from '@/shared/ui/StatusText'
 
 export function CapacityPage() {
   const { t } = useTranslation()
+  const label = useRegionLabel()
   const [page, setPage] = usePageParam()
   const capacity = useQuery({
     queryKey: ['capacity', page],
@@ -30,7 +32,7 @@ export function CapacityPage() {
         onPageChange={setPage}
         rowKey={(r) => r.regionId}
         columns={[
-          { header: t('common.region'), cell: (r) => r.name },
+          { header: t('common.region'), cell: (r) => label(r) },
           {
             header: t('capacity.totalLoad'),
             cell: (r) => (

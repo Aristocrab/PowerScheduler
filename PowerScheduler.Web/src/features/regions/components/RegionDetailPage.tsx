@@ -2,6 +2,7 @@ import { ActionIcon, Anchor, Button, Card, Group, Stack, Table, Text } from '@ma
 import { IconEdit, IconTrash } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useRegionLabel } from '@/shared/i18n/regionName'
 import { Link, useParams } from 'react-router'
 import type { ConsumerQueue, GridSector } from '@/shared/api/types'
 import { confirmDelete } from '@/shared/ui/mutations'
@@ -15,6 +16,7 @@ type QueueForm = { sectorId: string; queue?: ConsumerQueue } | undefined
 
 export function RegionDetailPage() {
   const { t } = useTranslation()
+  const label = useRegionLabel()
   const { id = '' } = useParams()
   const region = useRegionDetails(id)
   const queues = useQueues(id)
@@ -34,7 +36,7 @@ export function RegionDetailPage() {
             ← {t('nav.regions')}
           </Anchor>
           <PageHeader
-            title={`${data.name} (${data.code})`}
+            title={`${label(data)} (${data.code})`}
             actions={
               <Button onClick={() => setSectorForm({})}>
                 {t('regions.addSector')}

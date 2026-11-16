@@ -1,5 +1,6 @@
 import { Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { useRegionLabel } from '@/shared/i18n/regionName'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { RegionMap } from '@/shared/api/types'
 import { outageLoadMw, outageShare } from '../regionCode'
@@ -18,9 +19,10 @@ interface Row {
 /** Regions with the most queues without power first (by share); equal shares are ordered by outage load. */
 export function TopRegionsChart({ regions }: { regions: RegionMap[] }) {
   const { t } = useTranslation()
+  const label = useRegionLabel()
   const data: Row[] = regions
     .map((r) => ({
-      name: shortRegionName(r.name),
+      name: shortRegionName(label(r)),
       load: Number(outageLoadMw(r).toFixed(1)),
       share: Math.round(outageShare(r) * 100),
     }))

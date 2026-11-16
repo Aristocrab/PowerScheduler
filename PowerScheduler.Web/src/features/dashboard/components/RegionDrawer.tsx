@@ -1,5 +1,6 @@
 import { Drawer, Group, Progress, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { useRegionLabel } from '@/shared/i18n/regionName'
 import type { RegionMap } from '@/shared/api/types'
 import { formatTime } from '@/shared/time'
 import { StatusText } from '@/shared/ui/StatusText'
@@ -12,9 +13,10 @@ interface Props {
 
 export function RegionDrawer({ region, onClose }: Props) {
   const { t, i18n } = useTranslation()
+  const label = useRegionLabel()
 
   return (
-    <Drawer opened={region !== null} onClose={onClose} position="right" size="lg" title={region?.name}>
+    <Drawer opened={region !== null} onClose={onClose} position="right" size="lg" title={region ? label(region) : undefined}>
       {region && (
         <Stack gap="lg">
           <Group gap="xl">
