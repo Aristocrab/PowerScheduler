@@ -1,5 +1,5 @@
 import { Alert, Card, Group, Stack, Text, Title } from '@mantine/core'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRegionLabel } from '@/shared/i18n/regionName'
 import { useSearchParams } from 'react-router'
@@ -7,7 +7,7 @@ import { localName } from '@/shared/i18n/localName'
 import { useHiddenWidgets } from '@/features/widgets/hiddenWidgets'
 import { useWidgetList } from '@/features/widgets/api'
 import { PluginWidgetCard } from '@/features/widgets/PluginWidgetCard'
-import { WidgetPicker, type PickerItem } from '@/features/widgets/WidgetPicker'
+import { WidgetPickerButton, WidgetPickerPanel, type PickerItem } from '@/features/widgets/WidgetPicker'
 import type { RegionMap } from '@/shared/api/types'
 import { QueryState } from '@/shared/ui/QueryState'
 import { useOverview, useRegionMaps } from '../api/queries'
@@ -27,6 +27,7 @@ export function DashboardPage() {
   const regions = useRegionMaps()
   const pluginWidgets = useWidgetList()
   const hidden = useHiddenWidgets((state) => state.hidden)
+  const [pickerOpened, setPickerOpened] = useState(false)
   const selectedId = params.get('region')
 
   const select = (id: string | null) => {
@@ -55,8 +56,9 @@ export function DashboardPage() {
     <Stack gap="lg">
       <Group justify="space-between" gap="xs">
         <Title order={2}>{t('dashboard.title')}</Title>
-        <WidgetPicker items={pickerItems} />
+        <WidgetPickerButton opened={pickerOpened} onToggle={() => setPickerOpened((current) => !current)} />
       </Group>
+      <WidgetPickerPanel items={pickerItems} opened={pickerOpened} />
 
       {nothingShown && (
         <Text c="dimmed" size="sm">

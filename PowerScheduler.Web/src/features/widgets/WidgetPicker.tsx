@@ -1,4 +1,4 @@
-import { Button, Popover, Stack, Switch, Text } from '@mantine/core'
+import { Button, Card, Collapse, SimpleGrid, Stack, Switch, Text } from '@mantine/core'
 import { IconLayoutDashboard } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useHiddenWidgets } from './hiddenWidgets'
@@ -10,42 +10,46 @@ export interface PickerItem {
   source?: string
 }
 
-/** One switch per widget. The choice is kept in this browser only. */
-export function WidgetPicker({ items }: { items: PickerItem[] }) {
+export function WidgetPickerButton({ opened, onToggle }: { opened: boolean; onToggle: () => void }) {
   const { t } = useTranslation()
+  return (
+    <Button variant="default" size="xs" leftSection={<IconLayoutDashboard size={16} />} aria-expanded={opened} onClick={onToggle}>
+      {t('widgets.button')}
+    </Button>
+  )
+}
+
+/**
+ * One switch per widget, in a panel that is part of the page (it pushes the content down) rather than a floating
+ * layer, so opening and closing it as often as you like cannot misplace anything. The choice is kept in this browser.
+ */
+export function WidgetPickerPanel({ items, opened }: { items: PickerItem[]; opened: boolean }) {
   const hidden = useHiddenWidgets((state) => state.hidden)
   const setVisible = useHiddenWidgets((state) => state.setVisible)
 
   return (
-    <Popover position="bottom-end" width={300} shadow="md" withArrow={false}>
-      <Popover.Target>
-        <Button variant="default" size="xs" leftSection={<IconLayoutDashboard size={16} />}>
-          {t('widgets.button')}
-        </Button>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <Stack gap="sm">
+    <Collapse expanded={opened}>
+      <Card p="md">
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md" verticalSpacing="sm">
           {items.map((item) => (
             <Switch
               key={item.key}
               checked={!hidden.includes(item.key)}
               onChange={(event) => setVisible(item.key, event.currentTarget.checked)}
               label={
-                <>
-                  <Text size="sm" component="span">
-                    {item.label}
-                  </Text>
+                <Stack gap={0}>
+                  <Text size="sm">{item.label}</Text>
                   {item.source && (
-                    <Text size="xs" c="dimmed" component="span" display="block">
+                    <Text size="xs" c="dimmed">
                       {item.source}
                     </Text>
                   )}
-                </>
+                </Stack>
               }
             />
           ))}
-        </Stack>
-      </Popover.Dropdown>
-    </Popover>
+        </SimpleGrid>
+      </Card>
+    </Collapse>
   )
 }
