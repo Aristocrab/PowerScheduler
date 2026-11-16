@@ -524,3 +524,35 @@ body,
     row-gap: 2px;
   }
 }
+
+/* ---------- mobile: chat fills the screen, respecting the notch and the gesture bar ---------- */
+
+@media (max-width: 48em) {
+  .ps-chat-panel {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .ps-chat-button {
+    right: max(var(--mantine-spacing-md), env(safe-area-inset-right));
+    bottom: max(var(--mantine-spacing-md), env(safe-area-inset-bottom));
+  }
+
+  .ps-chat-button-open {
+    display: none;
+  }
+
+  /* touch targets: at least ~40px */
+  .mantine-ActionIcon-root:not(.ps-chat-button) {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .mantine-NavLink-root {
+    min-height: 44px;
+  }
+}

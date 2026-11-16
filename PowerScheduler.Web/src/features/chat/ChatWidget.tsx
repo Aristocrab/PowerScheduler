@@ -84,7 +84,7 @@ export function ChatWidget() {
     <>
       {open && <ChatPanel onClose={() => setOpen(false)} />}
       <ActionIcon
-        className="ps-chat-button"
+        className={open ? 'ps-chat-button ps-chat-button-open' : 'ps-chat-button'}
         size={56}
         radius="xl"
         variant="filled"
