@@ -286,6 +286,30 @@ public sealed class PluginAuthoringTests
     }
 
     [Fact]
+    public void ACompiledWidgetPlugin_IsSeenByTheLoaderAsAWidgetWithSettings_AndNothingElse()
+    {
+        var compiled = Compile(WidgetWithSettings);
+        compiled.Errors.ShouldBeEmpty();
+        var path = Path.Combine(Path.GetTempPath(), $"powerscheduler-widget-{Guid.NewGuid():N}.dll");
+        File.WriteAllBytes(path, compiled.Assembly!);
+        try
+        {
+            // what the upload sees: no factor and no solver, so it has to accept a plugin by its widget
+            var inspected = PowerScheduler.Application.Features.Plugins.Loading.PluginLoader.Inspect(path);
+
+            inspected.Error.ShouldBeNull();
+            inspected.Factors.ShouldBeEmpty();
+            inspected.Solvers.ShouldBeEmpty();
+            inspected.Widgets.Select(widget => widget.Key).ShouldBe(["queue-count"]);
+            inspected.SettingsProvider.ShouldNotBeNull().Fields.Select(field => field.Key).ShouldBe(["unit"]);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task SmokeTest_RejectsAWidgetThatIsNotWhatWasAnnounced()
     {
         var compiled = Compile(WidgetWithSettings);

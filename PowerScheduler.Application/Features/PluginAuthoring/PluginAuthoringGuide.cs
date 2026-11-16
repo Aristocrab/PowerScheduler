@@ -1,7 +1,7 @@
 namespace PowerScheduler.Application.Features.PluginAuthoring;
 
 /// <summary>
-/// What the AI needs to know to write a factor or an algorithm; the chat hands it over on request.
+/// What the AI needs to know to write a plugin (a factor, an algorithm, a dashboard widget, with settings); the chat hands it over on request.
 /// </summary>
 public static class PluginAuthoringGuide
 {

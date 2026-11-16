@@ -107,7 +107,7 @@ export const en: Translation = {
     placeholderStaff: 'Ask, or ask for a change…',
     send: 'Send',
     empty: 'Ask where the power is off now and when it comes back.',
-    emptyStaff: 'Ask about outages, or ask to change a setting, a factor weight, a capacity or the algorithm. An administrator can also ask for a new factor or algorithm to be written.',
+    emptyStaff: 'Ask about outages, or ask to change a setting, a factor weight, a capacity or the algorithm. An administrator can also ask for a new factor, algorithm or dashboard widget to be written.',
     typing: 'typing…',
     confirmTitle: 'About to do',
     confirm: 'Confirm',

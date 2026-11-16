@@ -70,9 +70,9 @@ public sealed class PluginUploadService : IPluginUploadService
 
             var factorKeys = inspected.Factors.Select(f => f.Key).ToList();
             var solverKeys = inspected.Solvers.Select(s => s.Key).ToList();
-            if (factorKeys.Count == 0 && solverKeys.Count == 0)
+            if (factorKeys.Count == 0 && solverKeys.Count == 0 && inspected.Widgets.Count == 0)
             {
-                return Invalid("The assembly does not contain any factor or solver.");
+                return Invalid("The assembly does not contain any factor, solver or dashboard widget.");
             }
 
             foreach (var warning in inspected.Warnings)

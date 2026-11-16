@@ -305,7 +305,7 @@ public sealed class ChatService : IChatService
         var now = _clock.GetCurrentInstant().InZone(DateTimeZoneProviders.Tzdb["Europe/Kyiv"]).LocalDateTime;
         var who = role switch
         {
-            UserRole.Admin => "an administrator, who may read everything and make every change the tools allow, and who can ask you to write a new factor or algorithm plugin (call get_plugin_authoring_guide first, then check_plugin_code, then create_plugin)",
+            UserRole.Admin => "an administrator, who may read everything and make every change the tools allow, and who can ask you to write a new plugin: a factor, an algorithm or a dashboard widget, with its settings if it needs them (call get_plugin_authoring_guide first, then check_plugin_code, then create_plugin)",
             UserRole.Moderator => "a moderator, who may read everything and change factors, weights, the active algorithm, capacity and generation settings",
             _ => "an anonymous visitor, who may only ask about power outages"
         };

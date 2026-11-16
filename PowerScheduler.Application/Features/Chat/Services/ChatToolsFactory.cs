@@ -141,7 +141,7 @@ public sealed class ChatToolsFactory
         yield return ("generate_schedules", "Start schedule generation for all regions now (the same as the daily run).", GenerateSchedulesAsync);
         yield return ("update_generation_settings", "Change generation settings; omitted values stay as they are.", UpdateGenerationSettingsAsync);
 
-        yield return ("get_plugin_authoring_guide", "How to write a factor or an algorithm plugin: the contract, the rules and an example. Read it before writing a plugin.", GetPluginAuthoringGuide);
+        yield return ("get_plugin_authoring_guide", "How to write a plugin: a factor, an algorithm, a dashboard widget and/or plugin settings. The contract, the rules and examples. Read it before writing a plugin.", GetPluginAuthoringGuide);
         yield return ("check_plugin_code", "Compile and analyse plugin code without running it; returns the errors to fix.", CheckPluginCodeAsync);
         yield return ("create_plugin", "Create a plugin from C# code. The admin confirms the code; the plugin is created switched off.", CreatePluginAsync);
 
@@ -571,7 +571,7 @@ public sealed class ChatToolsFactory
     }
 
     private async Task<object> CreatePluginAsync(
-        [Description("factor or solver.")] string kind,
+        [Description("factor, solver or widget (a dashboard widget; its code may also declare plugin settings).")] string kind,
         [Description("The plugin name in Ukrainian.")] string nameUk,
         [Description("The plugin name in English.")] string nameEn,
         [Description("The full C# source of the plugin.")] string code,
