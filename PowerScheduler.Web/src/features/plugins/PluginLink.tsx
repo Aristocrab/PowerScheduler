@@ -26,7 +26,7 @@ export function PluginLink({ id, name }: { id: string; name: LocalizedName }) {
   const [opened, setOpened] = useState(false)
   return (
     <>
-      <Anchor component="button" type="button" size="sm" onClick={() => setOpened(true)}>
+      <Anchor component="button" type="button" size="sm" ta="left" onClick={() => setOpened(true)}>
         {localName(name, i18n.language)}
       </Anchor>
       {opened && <PluginInfoModal id={id} onClose={() => setOpened(false)} />}
