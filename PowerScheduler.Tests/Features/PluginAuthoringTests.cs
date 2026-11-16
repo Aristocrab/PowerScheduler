@@ -217,7 +217,7 @@ public sealed class PluginAuthoringTests
     {
         var text = PluginAuthoringGuide.Text;
         var from = text.IndexOf("EXAMPLE FACTOR", StringComparison.Ordinal);
-        var to = text.IndexOf("WORKFLOW", StringComparison.Ordinal);
+        var to = text.IndexOf("EXAMPLE WIDGET WITH A SETTING", StringComparison.Ordinal);
         var example = text[(from + "EXAMPLE FACTOR".Length)..to];
 
         var compiled = Compile(example);
@@ -226,6 +226,135 @@ public sealed class PluginAuthoringTests
         var outcome = await PluginSmokeTest.RunAsync(compiled.Assembly!, PluginKind.Factor, CancellationToken.None);
         outcome.Errors.ShouldBeEmpty();
         outcome.Key.ShouldBe("weekend");
+    }
+
+    private const string WidgetWithSettings = """
+        using System.Collections.Generic;
+        using System.Threading;
+        using System.Threading.Tasks;
+        using PowerScheduler.PluginContract;
+
+        public sealed class CountWidget : IDashboardWidget
+        {
+            public string Key => "queue-count";
+
+            public IReadOnlyDictionary<string, string> DisplayNames { get; } = new Dictionary<string, string>
+            {
+                ["uk"] = "Кількість черг",
+                ["en"] = "Queue count"
+            };
+
+            public WidgetSize Size => WidgetSize.Full;
+
+            public Task<WidgetContent> BuildAsync(WidgetContext context, CancellationToken cancellationToken)
+            {
+                var unit = context.Settings.GetString("unit") ?? "x";
+                return Task.FromResult<WidgetContent>(new StatWidgetContent
+                {
+                    Label = context.Language == "en" ? "Regions" : "Регіони",
+                    Value = context.Regions.Count + " " + unit,
+                    Tone = WidgetTone.Good
+                });
+            }
+        }
+
+        public sealed class CountSettings : IPluginSettings
+        {
+            public IReadOnlyList<SettingField> Fields { get; } = new[]
+            {
+                new SettingField
+                {
+                    Key = "unit",
+                    DisplayNames = new Dictionary<string, string> { ["uk"] = "Одиниця", ["en"] = "Unit" },
+                    Type = SettingFieldType.Text,
+                    Default = "pcs"
+                }
+            };
+        }
+        """;
+
+    [Fact]
+    public async Task SmokeTest_AcceptsAWidgetWithSettings_AndTheWidgetSeesTheDefaults()
+    {
+        var compiled = Compile(WidgetWithSettings);
+        compiled.Errors.ShouldBeEmpty();
+
+        var outcome = await PluginSmokeTest.RunAsync(compiled.Assembly!, PluginKind.Widget, CancellationToken.None);
+
+        outcome.Errors.ShouldBeEmpty();
+        outcome.Key.ShouldBe("queue-count");
+    }
+
+    [Fact]
+    public async Task SmokeTest_RejectsAWidgetThatIsNotWhatWasAnnounced()
+    {
+        var compiled = Compile(WidgetWithSettings);
+
+        (await PluginSmokeTest.RunAsync(compiled.Assembly!, PluginKind.Factor, CancellationToken.None)).Succeeded.ShouldBeFalse();
+    }
+
+    private const string WidgetWithABrokenTable = """
+        using System.Collections.Generic;
+        using System.Threading;
+        using System.Threading.Tasks;
+        using PowerScheduler.PluginContract;
+
+        public sealed class BrokenWidget : IDashboardWidget
+        {
+            public string Key => "broken-table";
+
+            public IReadOnlyDictionary<string, string> DisplayNames { get; } = new Dictionary<string, string>
+            {
+                ["uk"] = "Зламаний",
+                ["en"] = "Broken"
+            };
+
+            public Task<WidgetContent> BuildAsync(WidgetContext context, CancellationToken cancellationToken) =>
+                Task.FromResult<WidgetContent>(new TableWidgetContent
+                {
+                    Columns = new[] { "A", "B" },
+                    Rows = new[] { (IReadOnlyList<string>)new[] { "only one cell" } }
+                });
+        }
+        """;
+
+    [Fact]
+    public async Task SmokeTest_RejectsAWidgetThatBreaksTheContentRules()
+    {
+        var compiled = Compile(WidgetWithABrokenTable);
+        compiled.Errors.ShouldBeEmpty();
+
+        var outcome = await PluginSmokeTest.RunAsync(compiled.Assembly!, PluginKind.Widget, CancellationToken.None);
+
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Errors.ShouldContain(error => error.Contains("cell per column", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SmokeTest_RejectsSettingsThatAreNotValid()
+    {
+        var code = WidgetWithSettings.Replace("Key = \"unit\"", "Key = \"Not Valid\"");
+
+        var outcome = await PluginSmokeTest.RunAsync(Compile(code).Assembly!, PluginKind.Widget, CancellationToken.None);
+
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Errors.ShouldContain(error => error.Contains("kebab-case", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task TheWidgetExampleInTheGuide_CompilesAndPassesTheTestRun()
+    {
+        var text = PluginAuthoringGuide.Text;
+        var from = text.IndexOf("EXAMPLE WIDGET WITH A SETTING", StringComparison.Ordinal);
+        var to = text.IndexOf("WORKFLOW", StringComparison.Ordinal);
+        var example = text[(from + "EXAMPLE WIDGET WITH A SETTING".Length)..to];
+
+        var compiled = Compile(example);
+        compiled.Errors.ShouldBeEmpty();
+
+        var outcome = await PluginSmokeTest.RunAsync(compiled.Assembly!, PluginKind.Widget, CancellationToken.None);
+        outcome.Errors.ShouldBeEmpty();
+        outcome.Key.ShouldBe("busiest-region");
     }
 
     private const string LoggingAndHttpFactor = """

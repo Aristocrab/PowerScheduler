@@ -560,7 +560,7 @@ public sealed class ChatToolsFactory
     private static object GetPluginAuthoringGuide() => new { guide = PluginAuthoringGuide.Text };
 
     private async Task<object> CheckPluginCodeAsync(
-        [Description("factor or solver.")] string kind,
+        [Description("factor, solver or widget.")] string kind,
         [Description("The full C# source of the plugin.")] string code,
         CancellationToken cancellationToken)
     {
@@ -588,7 +588,7 @@ public sealed class ChatToolsFactory
     private static PluginKind ParseKind(string kind) =>
         Enum.TryParse<PluginKind>(kind?.Trim(), ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
             ? parsed
-            : throw new DomainException("The kind must be 'factor' or 'solver'.");
+            : throw new DomainException("The kind must be 'factor', 'solver' or 'widget'.");
 
     // ---- helpers
 

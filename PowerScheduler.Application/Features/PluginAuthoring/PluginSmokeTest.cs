@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using NodaTime;
 using PowerScheduler.Application.Features.Plugins;
+using PowerScheduler.Application.Features.Plugins.Services;
 using PowerScheduler.Domain.Entities.Shared;
 using PowerScheduler.Domain.Enums;
 using PowerScheduler.PluginContract;
@@ -59,13 +60,15 @@ public static class PluginSmokeTest
 
     private static async Task<PluginSmokeTestOutcome> InspectAndRunAsync(Assembly assembly, PluginKind kind, TimeSpan limit, CancellationToken cancellationToken)
     {
-        var types = assembly.GetTypes()
-            .Where(type => type is { IsClass: true, IsAbstract: false, IsPublic: true }
-                           && (typeof(IScheduleFactor).IsAssignableFrom(type) || typeof(IScheduleSolver).IsAssignableFrom(type)))
+        var publicClasses = assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false, IsPublic: true }).ToList();
+        var types = publicClasses
+            .Where(type => typeof(IScheduleFactor).IsAssignableFrom(type)
+                           || typeof(IScheduleSolver).IsAssignableFrom(type)
+                           || typeof(IDashboardWidget).IsAssignableFrom(type))
             .ToList();
         if (types.Count != 1)
         {
-            return Failed($"The code must contain exactly one public class that implements {(kind == PluginKind.Factor ? nameof(IScheduleFactor) : nameof(IScheduleSolver))}; found {types.Count}.");
+            return Failed($"The code must contain exactly one public class that implements {ExpectedInterface(kind)}; found {types.Count}.");
         }
 
         var type = types[0];
@@ -74,16 +77,123 @@ public static class PluginSmokeTest
             return Failed($"{type.Name} needs a public parameterless constructor.");
         }
 
+        // A plugin may also declare settings, in one more class. They are checked and their defaults are what the run sees.
+        var settingsTypes = publicClasses.Where(candidate => typeof(IPluginSettings).IsAssignableFrom(candidate)).ToList();
+        if (settingsTypes.Count > 1)
+        {
+            return Failed("The code may contain at most one public class that implements IPluginSettings.");
+        }
+
+        var settings = PluginSettings.Empty;
+        if (settingsTypes.Count == 1)
+        {
+            if (settingsTypes[0].GetConstructor(Type.EmptyTypes) is null)
+            {
+                return Failed($"{settingsTypes[0].Name} needs a public parameterless constructor.");
+            }
+
+            if (Activator.CreateInstance(settingsTypes[0]) is not IPluginSettings declaration)
+            {
+                return Failed($"{settingsTypes[0].Name} could not be created.");
+            }
+
+            try
+            {
+                PluginSettingsRules.Validate(declaration);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Failed(exception.Message);
+            }
+
+            var defaults = new Dictionary<string, string>();
+            foreach (var field in declaration.Fields)
+            {
+                if (field.Default is not null)
+                {
+                    defaults[field.Key] = field.Default;
+                }
+            }
+
+            settings = new PluginSettings(defaults);
+        }
+
         var instance = Activator.CreateInstance(type);
         return instance switch
         {
-            IScheduleFactor factor when kind == PluginKind.Factor => await RunFactorAsync(factor, limit, cancellationToken),
-            IScheduleSolver solver when kind == PluginKind.Solver => await RunSolverAsync(solver, limit, cancellationToken),
+            IScheduleFactor factor when kind == PluginKind.Factor => await RunFactorAsync(factor, settings, limit, cancellationToken),
+            IScheduleSolver solver when kind == PluginKind.Solver => await RunSolverAsync(solver, settings, limit, cancellationToken),
+            IDashboardWidget widget when kind == PluginKind.Widget => await RunWidgetAsync(widget, settings, limit, cancellationToken),
             _ => Failed($"The class implements the wrong interface: a {kind.ToString().ToLowerInvariant()} was expected.")
         };
     }
 
-    private static async Task<PluginSmokeTestOutcome> RunFactorAsync(IScheduleFactor factor, TimeSpan limit, CancellationToken cancellationToken)
+    private static string ExpectedInterface(PluginKind kind) => kind switch
+    {
+        PluginKind.Factor => nameof(IScheduleFactor),
+        PluginKind.Solver => nameof(IScheduleSolver),
+        _ => nameof(IDashboardWidget)
+    };
+
+    private static async Task<PluginSmokeTestOutcome> RunWidgetAsync(IDashboardWidget widget, PluginSettings settings, TimeSpan limit, CancellationToken cancellationToken)
+    {
+        var header = CheckHeader(widget.Key, widget.DisplayNames, "Widget");
+        if (header is not null)
+        {
+            return header;
+        }
+
+        // The same guarded client the widget gets when it really runs.
+        using var http = new HttpClient(PluginHttp.CreateHandler()) { Timeout = PluginHttp.RequestTimeout };
+        foreach (var language in PluginLanguages.All)
+        {
+            var context = new WidgetContext
+            {
+                Language = language,
+                Now = Start,
+                Regions = SampleRegions(),
+                Settings = settings,
+                Http = http
+            };
+
+            var (content, error) = await ExecuteAsync(token => widget.BuildAsync(context, token), limit, cancellationToken);
+            if (content is null)
+            {
+                return Failed(error ?? "BuildAsync returned nothing.");
+            }
+
+            try
+            {
+                PluginWidgetsService.ToResponse(content);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Failed(exception.Message);
+            }
+        }
+
+        return new PluginSmokeTestOutcome { Key = widget.Key };
+    }
+
+    private static List<RegionSnapshot> SampleRegions() =>
+    [
+        new RegionSnapshot
+        {
+            Code = "UA-46",
+            Name = "Львівська область",
+            QueueCount = 2,
+            QueuesWithoutPowerNow = 1,
+            OutageLoadMw = 9m,
+            Queues =
+            [
+                new QueueSnapshot { Number = 1, Name = "Житловий сектор 1", LoadMw = 9m, IsOutageNow = true, CurrentOutageEndsAt = Start.Plus(Duration.FromHours(3)) },
+                new QueueSnapshot { Number = 2, Name = "Промисловість 2", LoadMw = 14m, IsOutageNow = false, NextOutageStartsAt = Start.Plus(Duration.FromHours(6)) }
+            ]
+        },
+        new RegionSnapshot { Code = "UA-30", Name = "м. Київ", QueueCount = 0, QueuesWithoutPowerNow = 0, OutageLoadMw = 0m, Queues = [] }
+    ];
+
+    private static async Task<PluginSmokeTestOutcome> RunFactorAsync(IScheduleFactor factor, PluginSettings settings, TimeSpan limit, CancellationToken cancellationToken)
     {
         var header = CheckHeader(factor.Key, factor.DisplayNames, "Factor");
         if (header is not null)
@@ -106,7 +216,8 @@ public static class PluginSmokeTest
             RegionCode = "UA-99",
             TimeZone = DateTimeZoneProviders.Tzdb["Europe/Kyiv"],
             Period = new Interval(Start, Start.Plus(Duration.FromHours(SlotCount))),
-            Slots = slots
+            Slots = slots,
+            Settings = settings
         };
 
         var (result, error) = await ExecuteAsync(token => factor.EvaluateAsync(context, token), limit, cancellationToken);
@@ -142,7 +253,7 @@ public static class PluginSmokeTest
         return errors.Count > 0 ? new PluginSmokeTestOutcome { Errors = errors } : new PluginSmokeTestOutcome { Key = factor.Key };
     }
 
-    private static async Task<PluginSmokeTestOutcome> RunSolverAsync(IScheduleSolver solver, TimeSpan limit, CancellationToken cancellationToken)
+    private static async Task<PluginSmokeTestOutcome> RunSolverAsync(IScheduleSolver solver, PluginSettings settings, TimeSpan limit, CancellationToken cancellationToken)
     {
         var header = CheckHeader(solver.Key, solver.DisplayNames, "Solver");
         if (header is not null)
@@ -178,7 +289,8 @@ public static class PluginSmokeTest
                 Constraints = [],
                 FactorScores = [],
                 RequiredOutageLoadMw = 12m,
-                AllowCriticalCuts = allowCriticalCuts
+                AllowCriticalCuts = allowCriticalCuts,
+                Settings = settings
             };
 
             var (solution, error) = await ExecuteAsync(token => solver.SolveAsync(problem, token), limit, cancellationToken);

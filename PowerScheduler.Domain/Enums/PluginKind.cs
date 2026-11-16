@@ -6,5 +6,6 @@ namespace PowerScheduler.Domain.Enums;
 public enum PluginKind
 {
     Factor = 0,
-    Solver = 1
+    Solver = 1,
+    Widget = 2
 }

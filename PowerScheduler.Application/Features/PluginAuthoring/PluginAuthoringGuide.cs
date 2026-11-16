@@ -6,10 +6,10 @@ namespace PowerScheduler.Application.Features.PluginAuthoring;
 public static class PluginAuthoringGuide
 {
     public const string Text = """
-        You write ONE C# source file with ONE public class that implements IScheduleFactor (a factor) or IScheduleSolver (an algorithm). The system compiles it; you never produce a DLL.
+        You write ONE C# source file with ONE public class that implements IScheduleFactor (a factor), IScheduleSolver (an algorithm) or IDashboardWidget (a dashboard widget). The same file may also contain ONE more public class that implements IPluginSettings (the settings of the plugin). The system compiles it; you never produce a DLL.
 
         RULES
-        - Up to 200 lines and 20 KB. Public sealed class with a public parameterless constructor. No namespace is required.
+        - Up to 200 lines and 20 KB. Public sealed classes with a public parameterless constructor. No namespace is required.
         - Use only: System, System.Collections.Generic, System.Linq, System.Globalization, System.Text, System.Text.Json, System.Net.Http.Json, System.Threading (CancellationToken only), System.Threading.Tasks, Microsoft.Extensions.Logging, NodaTime, PowerScheduler.PluginContract, and from System.Net.Http only HttpClient, HttpRequestMessage, HttpResponseMessage, HttpMethod, HttpContent, StringContent, HttpRequestException.
         - Forbidden: files, processes, sockets, creating your own HttpClient (use context.Http), reflection (typeof, GetType, Activator), Environment, Console, threads, Task.Run, unsafe or native code, assembly attributes. The code is checked and an admin reads it before it is saved.
         - Key: lowercase kebab-case (for example "rain-risk"), unique among all factors or algorithms.
@@ -32,6 +32,19 @@ public static class PluginAuthoringGuide
         - SchedulingProblem: RegionId, RegionCode (like "UA-30" for the city of Kyiv), RegionName, TimeZone (NodaTime), CapacityMw, TotalLoadMw, Slots, Queues (QueueDescriptor: QueueId, GridSectorId, Number, PriorityLevel 0 low..3 critical, LoadMw), FactorScores (WeightedFactorScores: FactorKey, Weight, Scores), RequiredOutageLoadMw (the load that must be without power in EVERY slot), AllowCriticalCuts (when false never switch off a queue with PriorityLevel 3). The algorithm runs for every region with queues, also when RequiredOutageLoadMw is 0, so it may decide by RegionCode.
         - Return SchedulingSolution { Assignments = list of OutageAssignment { QueueId, SlotIndex } } (a queue without power in a slot). Never assign the same queue twice in one slot. Warnings (list of strings) is optional.
         - Weighted tolerance of a slot: sum over FactorScores of Weight * score.Tolerance for that SlotIndex.
+
+        WIDGET (IDashboardWidget)
+        - A block on the dashboard. kind = "widget". string Key; IReadOnlyDictionary<string, string> DisplayNames (the title, both "uk" and "en"); optional WidgetSize Size (Half by default, or Full);
+          Task<WidgetContent> BuildAsync(WidgetContext context, CancellationToken cancellationToken).
+        - You only describe what to show; the site draws it. Return exactly one of: StatWidgetContent { Label, Value, Hint?, Tone (Normal, Good, Warning, Alert) } for one number; TableWidgetContent { Columns, Rows } (up to 10 columns and 50 rows, every row has a cell per column); BarChartWidgetContent { Bars = list of BarPoint { Label, Value }, Unit? } (up to 30 bars); TextWidgetContent { Text?, Items } (a paragraph and/or up to 30 list items). All texts are plain text, never markup.
+        - WidgetContext: Language ("uk" or "en": write every text in it), Now (NodaTime Instant), Regions (IReadOnlyList<RegionSnapshot>: Code, Name in Ukrainian, QueueCount, QueuesWithoutPowerNow, OutageLoadMw, Queues of QueueSnapshot { Number, Name, LoadMw, IsOutageNow, CurrentOutageEndsAt?, NextOutageStartsAt? }), Settings, Logger, Http (the same rules as in a factor).
+        - The result is cached for a minute and the call is cut off after 5 seconds. Keep it fast and catch HTTP errors: when something fails, return a TextWidgetContent that says so instead of throwing.
+        - A widget works only when the plugin is switched on, and everyone (also guests) sees it. Do not put secrets or personal data in it.
+
+        SETTINGS (IPluginSettings)
+        - Optional, in any kind of plugin. IReadOnlyList<SettingField> Fields. An admin fills them in on the Settings page; the site draws the form. Read the values with context.Settings.GetString("key"), GetNumber("key") (double?) or GetBool("key") (bool?); null means not set and no default.
+        - SettingField { Key (kebab-case, unique), DisplayNames (both "uk" and "en"), Descriptions? (both languages), Type, Required, Default (text; numbers use '.', toggles "true" or "false"), Min, Max (numbers), Options (for Select: SettingOption { Value, DisplayNames }) }. Types: Text, Number, Toggle, Select, Secret. A Secret (for example an API key) is stored encrypted and has no Default.
+        - The settings reach factors and algorithms too (FactorContext.Settings, SchedulingProblem.Settings). At most 30 fields. The test run uses the defaults.
 
         EXAMPLE FACTOR
         using System.Collections.Generic;
@@ -59,6 +72,54 @@ public static class PluginAuthoringGuide
                 }).ToList();
                 return Task.FromResult(new FactorResult { FactorKey = Key, Scores = scores });
             }
+        }
+
+        EXAMPLE WIDGET WITH A SETTING
+        using System.Collections.Generic;
+        using System.Linq;
+        using System.Threading;
+        using System.Threading.Tasks;
+        using PowerScheduler.PluginContract;
+
+        public sealed class BusiestRegionWidget : IDashboardWidget
+        {
+            public string Key => "busiest-region";
+            public IReadOnlyDictionary<string, string> DisplayNames { get; } = new Dictionary<string, string>
+            {
+                ["uk"] = "Найбільше відключень",
+                ["en"] = "Most outages"
+            };
+
+            public Task<WidgetContent> BuildAsync(WidgetContext context, CancellationToken cancellationToken)
+            {
+                var top = (int)(context.Settings.GetNumber("rows") ?? 3);
+                var rows = context.Regions
+                    .OrderByDescending(region => region.QueuesWithoutPowerNow)
+                    .Take(top)
+                    .Select(region => (IReadOnlyList<string>)new[] { region.Name, region.QueuesWithoutPowerNow.ToString() })
+                    .ToList();
+                return Task.FromResult<WidgetContent>(new TableWidgetContent
+                {
+                    Columns = context.Language == "en" ? new[] { "Region", "Queues off" } : new[] { "Регіон", "Черг без світла" },
+                    Rows = rows
+                });
+            }
+        }
+
+        public sealed class BusiestRegionSettings : IPluginSettings
+        {
+            public IReadOnlyList<SettingField> Fields { get; } = new[]
+            {
+                new SettingField
+                {
+                    Key = "rows",
+                    DisplayNames = new Dictionary<string, string> { ["uk"] = "Скільки рядків", ["en"] = "How many rows" },
+                    Type = SettingFieldType.Number,
+                    Default = "3",
+                    Min = 1,
+                    Max = 10
+                }
+            };
         }
 
         WORKFLOW

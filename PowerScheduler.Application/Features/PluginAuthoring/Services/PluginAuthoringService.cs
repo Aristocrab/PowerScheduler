@@ -56,7 +56,12 @@ public sealed class PluginAuthoringService : IPluginAuthoringService
             return Failed(test.Errors);
         }
 
-        var taken = request.Kind == PluginKind.Factor ? _registry.IsFactorKeyTaken(test.Key) : _registry.IsSolverKeyTaken(test.Key);
+        var taken = request.Kind switch
+        {
+            PluginKind.Factor => _registry.IsFactorKeyTaken(test.Key),
+            PluginKind.Solver => _registry.IsSolverKeyTaken(test.Key),
+            _ => _registry.IsWidgetKeyTaken(test.Key)
+        };
         if (taken)
         {
             return Failed($"The key '{test.Key}' is already used by another {request.Kind.ToString().ToLowerInvariant()}. Choose a different key.");
