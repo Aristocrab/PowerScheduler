@@ -70,11 +70,13 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
       </svg>
 
       {isMobile && (
-        // The buttons stay in place (disabled while there is nothing to undo) so nothing appears or jumps as you zoom.
+        // Right-anchored: the reset button appears to the left of + and −, so they never move.
         <Group gap={4} pos="absolute" top={8} right={8} wrap="nowrap" className="ps-map-controls">
-          <ActionIcon variant="default" size="md" aria-label="1:1" onClick={map.reset} disabled={map.zoom <= 1}>
-            <IconZoomReset size={16} />
-          </ActionIcon>
+          {map.zoom > 1 && (
+            <ActionIcon variant="default" size="md" aria-label="1:1" onClick={map.reset}>
+              <IconZoomReset size={16} />
+            </ActionIcon>
+          )}
           <ActionIcon variant="default" size="md" aria-label="+" onClick={map.zoomIn} disabled={map.zoom >= MAX_ZOOM}>
             <IconPlus size={16} />
           </ActionIcon>
