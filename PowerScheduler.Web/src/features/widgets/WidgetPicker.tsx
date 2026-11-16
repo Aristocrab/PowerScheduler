@@ -30,7 +30,7 @@ export function WidgetPickerPanel({ items, opened }: { items: PickerItem[]; open
   return (
     <Collapse expanded={opened}>
       <Card p="md">
-        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md" verticalSpacing="sm">
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md" verticalSpacing="md">
           {items.map((item) => (
             <Switch
               key={item.key}
