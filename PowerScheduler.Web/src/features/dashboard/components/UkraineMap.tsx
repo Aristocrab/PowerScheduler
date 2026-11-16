@@ -1,12 +1,14 @@
-import { Box, Group, Paper, Text } from '@mantine/core'
+import { ActionIcon, Box, Group, Paper, Text } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { useMemo, useState } from 'react'
+import { IconMinus, IconPlus, IconZoomReset } from '@tabler/icons-react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRegionLabel } from '@/shared/i18n/regionName'
 import type { RegionMap } from '@/shared/api/types'
 import { BANDS, darken, MAP_SEPARATOR, NO_DATA_FILL, regionColour, SELECTED_STROKE } from '../colour'
 import { joinRegions, normalizeRegionCode, outageLoadMw, outageShare, totalQueues } from '../regionCode'
 import { MAP_HEIGHT, MAP_WIDTH, SHAPES } from '../shapes'
+import { useMapZoom } from './useMapZoom'
 
 interface Props {
   regions: RegionMap[]
@@ -18,6 +20,8 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
   const { t } = useTranslation()
   const label = useRegionLabel()
   const isMobile = useMediaQuery('(max-width: 48em)') ?? false
+  const svg = useRef<SVGSVGElement>(null)
+  const map = useMapZoom(svg, MAP_WIDTH, MAP_HEIGHT, isMobile)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const { matched } = useMemo(() => joinRegions(regions, SHAPES), [regions])
   const hovered = regions.find((r) => r.regionId === hoveredId) ?? null
@@ -30,7 +34,15 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
 
   return (
     <Box pos="relative">
-      <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img" aria-label={t('dashboard.regions')} style={{ width: '100%', height: 'auto' }}>
+      <svg
+        ref={svg}
+        viewBox={map.viewBox}
+        role="img"
+        aria-label={t('dashboard.regions')}
+        // not zoomed: a finger on the map still scrolls the page; zoomed in: it pans the map
+        style={{ width: '100%', height: 'auto', touchAction: map.zoom > 1 ? 'none' : 'pan-y', userSelect: 'none' }}
+        {...map.handlers}
+      >
         {ordered.map(({ code, shape }) => {
           const entry = matched.get(normalizeRegionCode(code))
           const isSelected = entry !== undefined && entry.region.regionId === selectedId
@@ -40,7 +52,7 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
               d={shape.path}
               fill={entry ? regionColour(outageShare(entry.region)) : NO_DATA_FILL}
               stroke={isSelected ? (entry ? darken(regionColour(outageShare(entry.region))) : SELECTED_STROKE) : MAP_SEPARATOR}
-              strokeWidth={isSelected ? 2 : 1.2}
+              strokeWidth={(isSelected ? 2 : 1.2) / map.zoom}
               strokeLinejoin="round"
               style={{ cursor: entry ? 'pointer' : 'default', outline: 'none' }}
               onMouseEnter={() => entry && setHoveredId(entry.region.regionId)}
@@ -56,6 +68,22 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
           )
         })}
       </svg>
+
+      {isMobile && (
+      <Group gap={4} pos="absolute" top={8} right={8} wrap="nowrap">
+        <ActionIcon variant="default" size="md" aria-label="+" onClick={map.zoomIn}>
+          <IconPlus size={16} />
+        </ActionIcon>
+        <ActionIcon variant="default" size="md" aria-label="-" onClick={map.zoomOut} disabled={map.zoom <= 1}>
+          <IconMinus size={16} />
+        </ActionIcon>
+        {map.zoom > 1 && (
+          <ActionIcon variant="default" size="md" aria-label="1:1" onClick={map.reset}>
+            <IconZoomReset size={16} />
+          </ActionIcon>
+        )}
+      </Group>
+      )}
 
       {hovered && !isMobile && (
         <Paper pos="absolute" top={8} left={8} p="xs" shadow="sm" style={{ pointerEvents: 'none' }}>
