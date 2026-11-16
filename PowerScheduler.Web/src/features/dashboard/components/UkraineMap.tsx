@@ -71,17 +71,17 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
 
       {isMobile && (
       <Group gap={4} pos="absolute" top={8} right={8} wrap="nowrap">
+        {map.zoom > 1 && (
+          <ActionIcon variant="default" size="md" aria-label="1:1" onClick={map.reset}>
+            <IconZoomReset size={16} />
+          </ActionIcon>
+        )}
         <ActionIcon variant="default" size="md" aria-label="+" onClick={map.zoomIn}>
           <IconPlus size={16} />
         </ActionIcon>
         <ActionIcon variant="default" size="md" aria-label="-" onClick={map.zoomOut} disabled={map.zoom <= 1}>
           <IconMinus size={16} />
         </ActionIcon>
-        {map.zoom > 1 && (
-          <ActionIcon variant="default" size="md" aria-label="1:1" onClick={map.reset}>
-            <IconZoomReset size={16} />
-          </ActionIcon>
-        )}
       </Group>
       )}
 
