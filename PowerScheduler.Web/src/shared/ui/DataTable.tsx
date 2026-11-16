@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mantine/hooks'
 import { Center, Group, Pagination, Table, Text } from '@mantine/core'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -9,6 +10,8 @@ export interface Column<T> {
   header: string
   cell: (row: T) => ReactNode
   width?: number | string
+  /** Hide this (secondary) column below the `sm` breakpoint. */
+  hideOnMobile?: boolean
 }
 
 interface Props<T> {
@@ -22,6 +25,7 @@ interface Props<T> {
 
 export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appendRow }: Props<T>) {
   const { t } = useTranslation()
+  const isMobile = useMediaQuery('(max-width: 48em)') ?? false
   return (
     <QueryState query={query}>
       {(data) => {
@@ -30,7 +34,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appen
         const pager =
           data.totalPages > 1 ? (
             <Group justify="flex-start">
-              <Pagination value={page} onChange={onPageChange} total={data.totalPages} size="sm" />
+              <Pagination value={page} onChange={onPageChange} total={data.totalPages} size="sm" siblings={isMobile ? 0 : 1} withEdges={!isMobile} />
             </Group>
           ) : null
 
@@ -42,12 +46,12 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appen
                 <Text c="dimmed">{t('common.empty')}</Text>
               </Center>
             ) : (
-              <Table.ScrollContainer minWidth={600}>
+              <Table.ScrollContainer minWidth={420}>
                 <Table highlightOnHover withRowBorders={false} verticalSpacing="sm">
                   <Table.Thead>
                     <Table.Tr>
                       {columns.map((column) => (
-                        <Table.Th key={column.header} w={column.width}>
+                        <Table.Th key={column.header} w={column.width} visibleFrom={column.hideOnMobile ? 'sm' : undefined}>
                           {column.header}
                         </Table.Th>
                       ))}
@@ -57,7 +61,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appen
                     {data.items.map((row) => (
                       <Table.Tr key={rowKey(row)}>
                         {columns.map((column) => (
-                          <Table.Td key={column.header}>{column.cell(row)}</Table.Td>
+                          <Table.Td key={column.header} visibleFrom={column.hideOnMobile ? 'sm' : undefined}>{column.cell(row)}</Table.Td>
                         ))}
                       </Table.Tr>
                     ))}
