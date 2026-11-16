@@ -10,8 +10,6 @@ export interface Column<T> {
   header: string
   cell: (row: T) => ReactNode
   width?: number | string
-  /** Hide this (secondary) column below the `sm` breakpoint. */
-  hideOnMobile?: boolean
 }
 
 interface Props<T> {
@@ -51,7 +49,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appen
                   <Table.Thead>
                     <Table.Tr>
                       {columns.map((column) => (
-                        <Table.Th key={column.header} w={column.width} visibleFrom={column.hideOnMobile ? 'sm' : undefined}>
+                        <Table.Th key={column.header} w={column.width}>
                           {column.header}
                         </Table.Th>
                       ))}
@@ -61,7 +59,7 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appen
                     {data.items.map((row) => (
                       <Table.Tr key={rowKey(row)}>
                         {columns.map((column) => (
-                          <Table.Td key={column.header} visibleFrom={column.hideOnMobile ? 'sm' : undefined}>{column.cell(row)}</Table.Td>
+                          <Table.Td key={column.header}>{column.cell(row)}</Table.Td>
                         ))}
                       </Table.Tr>
                     ))}
