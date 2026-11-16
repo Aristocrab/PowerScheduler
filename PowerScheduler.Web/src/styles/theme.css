@@ -529,9 +529,10 @@ body,
 
 @media (max-width: 48em) {
   .ps-chat-panel {
-    inset: 0;
+    inset: auto 0 auto 0;
+    top: var(--ps-vv-top, 0px);
     width: 100%;
-    height: 100dvh;
+    height: var(--ps-vv-height, 100dvh);
     border-radius: 0;
     padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);

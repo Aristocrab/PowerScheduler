@@ -123,6 +123,27 @@ function ChatPanel({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
   }, [items])
+  // On a phone the chat fills the screen; when the on-screen keyboard opens it shrinks to the visible area
+  // (like Telegram) instead of sliding under the keyboard. The CSS reads these two variables.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const root = document.documentElement
+    const sync = () => {
+      root.style.setProperty('--ps-vv-height', `${viewport.height}px`)
+      root.style.setProperty('--ps-vv-top', `${viewport.offsetTop}px`)
+      scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
+    }
+    sync()
+    viewport.addEventListener('resize', sync)
+    viewport.addEventListener('scroll', sync)
+    return () => {
+      viewport.removeEventListener('resize', sync)
+      viewport.removeEventListener('scroll', sync)
+      root.style.removeProperty('--ps-vv-height')
+      root.style.removeProperty('--ps-vv-top')
+    }
+  }, [])
 
   const patchAssistant = (id: number, change: Partial<AssistantItem>) =>
     setItems((list) => list.map((item) => (item.id === id && item.kind === 'assistant' ? { ...item, ...change } : item)))
