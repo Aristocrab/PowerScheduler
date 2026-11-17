@@ -171,16 +171,20 @@ public static class PluginSmokeTest
                 return Failed(exception.Message);
             }
 
-            // One value is a small card in the row of key figures; a table, bars or text is a block. Keep the two apart,
-            // so a widget never sits in the wrong place on the dashboard.
+            // Small is the default: one value or a short text. Only a chart or a table (or a text with a list) is a large block.
             if (content is StatWidgetContent && widget.Size != WidgetSize.Small)
             {
-                return Failed("A widget that shows one value (StatWidgetContent) must declare `public WidgetSize Size => WidgetSize.Small;`, so it sits in the row of key figures like the others.");
+                return Failed("A widget that shows one value (StatWidgetContent) must declare `public WidgetSize Size => WidgetSize.Small;`, so it is a small card like the key figures.");
             }
 
-            if (content is not StatWidgetContent && widget.Size == WidgetSize.Small)
+            if (content is TableWidgetContent or BarChartWidgetContent && widget.Size == WidgetSize.Small)
             {
-                return Failed("WidgetSize.Small is only for a widget that shows one value (StatWidgetContent). Use Half or Full for a table, bars or text.");
+                return Failed("A table or a chart does not fit a small card. Declare `public WidgetSize Size => WidgetSize.Half;` for it (a large widget is only for a chart or a table).");
+            }
+
+            if (content is TextWidgetContent { Items.Count: > 3 } && widget.Size == WidgetSize.Small)
+            {
+                return Failed("A text with a list of more than 3 items does not fit a small card. Declare `public WidgetSize Size => WidgetSize.Half;`, or show fewer items.");
             }
         }
 
