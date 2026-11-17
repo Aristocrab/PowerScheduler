@@ -185,6 +185,7 @@ export interface Plugin {
   loadError?: string | null
   factorKeys: string[]
   solverKeys: string[]
+  widgetCount: number
   createdAt: Iso
   updatedAt: Iso
 }

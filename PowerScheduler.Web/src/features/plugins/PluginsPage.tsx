@@ -1,8 +1,9 @@
 import { useMediaQuery } from '@mantine/hooks'
-import { Alert, Group, Loader, Stack, Switch, Table, Text } from '@mantine/core'
+import { Group, Loader, Stack, Switch, Table, Text } from '@mantine/core'
 import { Dropzone } from '@mantine/dropzone'
 import { IconPuzzle, IconUpload } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/shared/api/http'
 import type { PagedResult, Plugin } from '@/shared/api/types'
@@ -13,8 +14,21 @@ import { DataTable } from '@/shared/ui/DataTable'
 import { notifyError, notifyPluginState, notifySaved } from '@/shared/ui/mutations'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
-import { StatusText } from '@/shared/ui/StatusText'
 import { PluginLink } from './PluginLink'
+
+/** "Widget, algorithm (2)": what a plugin adds, the count in brackets when there is more than one. */
+function provides(plugin: Plugin, t: TFunction): string {
+  const parts = [
+    [plugin.factorKeys.length, t('plugins.providesFactor')],
+    [plugin.solverKeys.length, t('plugins.providesAlgorithm')],
+    [plugin.widgetCount, t('plugins.providesWidget')],
+  ] as const
+  const text = parts
+    .filter(([count]) => count > 0)
+    .map(([count, name]) => (count > 1 ? `${name} (${count})` : name))
+    .join(', ')
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '—'
+}
 
 export function PluginsPage() {
   const { t, i18n } = useTranslation()
@@ -90,6 +104,10 @@ export function PluginsPage() {
             ),
           },
           {
+            header: t('plugins.provides'),
+            cell: (p) => <Text size="sm">{provides(p, t)}</Text>,
+          },
+          {
             header: t('plugins.source'),
            
             cell: (p) => (
@@ -97,19 +115,6 @@ export function PluginsPage() {
                 {p.isBuiltIn ? t('plugins.builtIn') : p.fileName}
               </Text>
             ),
-          },
-          {
-            header: t('common.status'),
-            cell: (p) =>
-              p.loadError ? (
-                <Alert color="red" p={4} title={t('plugins.loadError')}>
-                  {p.loadError}
-                </Alert>
-              ) : (
-                <StatusText color={p.loaded ? 'green' : 'gray'}>
-                  {p.loaded ? t('plugins.loaded') : t('plugins.notLoaded')}
-                </StatusText>
-              ),
           },
           {
             header: t('common.enabled'),

@@ -54,7 +54,7 @@ public sealed class PluginsService : IPluginsService
 
         return new PagedResult<PluginResponse>
         {
-            Items = plugins.Select(p => p.Adapt<PluginResponse>()).ToList(),
+            Items = plugins.Select(ToResponse).ToList(),
             Page = page,
             PageSize = pageSize,
             TotalCount = total
@@ -64,7 +64,7 @@ public sealed class PluginsService : IPluginsService
     public async Task<PluginResponse?> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         var plugin = await _db.Plugins.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
-        return plugin?.Adapt<PluginResponse>();
+        return plugin is null ? null : ToResponse(plugin);
     }
 
     public async Task<PluginDownloadResponse?> GetDownloadAsync(Guid id, CancellationToken cancellationToken)
@@ -190,7 +190,14 @@ public sealed class PluginsService : IPluginsService
 
         // Switching a plugin on or off changes which factors and algorithms take part, so rebuild at once.
         await _generation.RequestAutomaticAsync(null, cancellationToken);
-        return plugin.Adapt<PluginResponse>();
+        return ToResponse(plugin);
+    }
+
+    private PluginResponse ToResponse(Plugin plugin)
+    {
+        var response = plugin.Adapt<PluginResponse>();
+        response.WidgetCount = _registry.Plugins.FirstOrDefault(loaded => loaded.FileName == plugin.FileName)?.Widgets.Count ?? 0;
+        return response;
     }
 
     public async Task EnsureBuiltInPluginsAsync(CancellationToken cancellationToken)

@@ -87,12 +87,6 @@ export function PluginInfoModal({ id, onClose }: { id: string; onClose: () => vo
             )}
           </Row>
           {data.loadError && <Alert color="red">{data.loadError}</Alert>}
-          <Row label={t('plugins.factors')}>
-            <span className="ps-mono">{data.factorKeys.length > 0 ? data.factorKeys.join(', ') : '—'}</span>
-          </Row>
-          <Row label={t('plugins.algorithms')}>
-            <span className="ps-mono">{data.solverKeys.length > 0 ? data.solverKeys.join(', ') : '—'}</span>
-          </Row>
           <Row label={t('plugins.added')}>{formatDateTime(data.createdAt, i18n.language)}</Row>
           {!data.isBuiltIn && (
             <Row label={t('plugins.download')}>

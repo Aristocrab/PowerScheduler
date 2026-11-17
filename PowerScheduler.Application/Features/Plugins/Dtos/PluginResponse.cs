@@ -25,6 +25,9 @@ public sealed class PluginResponse
 
     public required IReadOnlyList<string> SolverKeys { get; init; }
 
+    /// <summary>How many dashboard widgets the plugin provides (they are not stored, so this comes from the loaded plugin).</summary>
+    public int WidgetCount { get; set; }
+
     public required Instant CreatedAt { get; init; }
 
     public required Instant UpdatedAt { get; init; }
