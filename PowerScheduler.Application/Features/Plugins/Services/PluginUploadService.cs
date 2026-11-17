@@ -90,6 +90,12 @@ public sealed class PluginUploadService : IPluginUploadService
             }
 
             var loaded = _registry.Register(PluginLoader.LoadFile(finalPath));
+            _logger.LogInformation(
+                "Plugin {FileName} registered: {Factors} factor(s), {Solvers} algorithm(s), widgets [{Widgets}]",
+                fileName,
+                loaded.Factors.Count,
+                loaded.Solvers.Count,
+                string.Join(", ", loaded.Widgets.Select(widget => $"{widget.Key} ({widget.Size})")));
             var loadedFactorKeys = loaded.Factors.Select(f => f.Key).ToList();
             var loadedSolverKeys = loaded.Solvers.Select(s => s.Key).ToList();
 

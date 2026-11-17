@@ -152,7 +152,8 @@ public sealed class PluginsService : IPluginsService
             throw;
         }
 
-        _registry.Unregister(fileName);
+        var unregistered = _registry.Unregister(fileName);
+        _logger.LogInformation("Plugin {FileName} deleted; removed from the registry: {Unregistered}", fileName, unregistered);
         if (fileStaged)
         {
             try
