@@ -61,12 +61,20 @@ const WRITE_TOOLS = new Set([
 
 function toWire(items: Item[]): WireMessage[] {
   const wire: WireMessage[] = []
+  // a cancelled confirmation is not sent on its own; it rides along with the next message the user writes
+  let cancelled: ToolRequest[] = []
   for (const item of items) {
-    if (item.kind === 'user') wire.push({ role: 'user', text: item.text })
-    else if (item.kind === 'decision')
+    if (item.kind === 'user') {
+      const decisions = cancelled.map((r) => ({ id: r.id, approved: false }))
+      cancelled = []
+      wire.push(decisions.length > 0 ? { role: 'user', text: item.text, decisions } : { role: 'user', text: item.text })
+    } else if (item.kind === 'decision')
       wire.push({ role: 'user', decisions: item.toolRequests.map((r) => ({ id: r.id, approved: item.approved })) })
-    else if (item.status === 'done' || item.toolRequests.length > 0)
-      wire.push({ role: 'assistant', text: item.text, toolRequests: item.toolRequests })
+    else {
+      if (item.status === 'done' || item.toolRequests.length > 0)
+        wire.push({ role: 'assistant', text: item.text, toolRequests: item.toolRequests })
+      if (item.decided === false) cancelled = item.toolRequests
+    }
   }
   return wire.slice(-MAX_MESSAGES)
 }
@@ -77,12 +85,15 @@ export function ChatWidget() {
   const { t } = useTranslation()
   const open = useChatStore((s) => s.open)
   const setOpen = useChatStore((s) => s.setOpen)
+  // once opened, the panel stays mounted (hidden when closed), so the conversation survives closing it
+  const [everOpened, setEverOpened] = useState(open)
+  if (open && !everOpened) setEverOpened(true)
 
   if (!available) return null
 
   return (
     <>
-      {open && <ChatPanel onClose={() => setOpen(false)} />}
+      {everOpened && <ChatPanel active={open} onClose={() => setOpen(false)} />}
       <ActionIcon
         className={open ? 'ps-chat-button ps-chat-button-open' : 'ps-chat-button'}
         size={56}
@@ -97,7 +108,7 @@ export function ChatWidget() {
   )
 }
 
-function ChatPanel({ onClose }: { onClose: () => void }) {
+function ChatPanel({ active, onClose }: { active: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const role = useSession((s) => s.role)
   const client = useQueryClient()
@@ -113,21 +124,27 @@ function ChatPanel({ onClose }: { onClose: () => void }) {
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => () => abort.current?.abort(), [])
+  // a conversation belongs to whoever started it: signing in or out starts a new one
+  useEffect(() => {
+    abort.current?.abort()
+    setItems([])
+    setBusy(false)
+  }, [role])
   // put the cursor at the end of whatever is typed, so the user can just continue the phrase
   useEffect(() => {
     const field = input.current
     if (!field) return
     field.focus()
     field.setSelectionRange(field.value.length, field.value.length)
-  }, [focusRequest])
+  }, [focusRequest, active])
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
-  }, [items])
+  }, [items, active])
   // On a phone the chat fills the screen; when the on-screen keyboard opens it shrinks to the visible area
   // (like Telegram) instead of sliding under the keyboard. The CSS reads these two variables.
   useEffect(() => {
     const viewport = window.visualViewport
-    if (!viewport) return
+    if (!viewport || !active) return
     const root = document.documentElement
     const sync = () => {
       root.style.setProperty('--ps-vv-height', `${viewport.height}px`)
@@ -143,7 +160,7 @@ function ChatPanel({ onClose }: { onClose: () => void }) {
       root.style.removeProperty('--ps-vv-height')
       root.style.removeProperty('--ps-vv-top')
     }
-  }, [])
+  }, [active])
 
   const patchAssistant = (id: number, change: Partial<AssistantItem>) =>
     setItems((list) => list.map((item) => (item.id === id && item.kind === 'assistant' ? { ...item, ...change } : item)))
@@ -219,6 +236,11 @@ function ChatPanel({ onClose }: { onClose: () => void }) {
 
   const decide = (assistant: AssistantItem, approved: boolean) => {
     if (busy) return
+    if (!approved) {
+      // cancelling asks the assistant for nothing: it is only remembered, and goes with the next message
+      setItems((list) => list.map((item) => (item.id === assistant.id ? { ...assistant, decided: false } : item)))
+      return
+    }
     const history = items.map((item) => (item.id === assistant.id ? { ...assistant, decided: approved } : item))
     void run([...history, { id: nextId.current++, kind: 'decision', approved, toolRequests: assistant.toolRequests }])
   }
@@ -227,7 +249,7 @@ function ChatPanel({ onClose }: { onClose: () => void }) {
   const lastAssistant = [...items].reverse().find((item): item is AssistantItem => item.kind === 'assistant')
 
   return (
-    <Paper className="ps-chat-panel" shadow="xl">
+    <Paper className="ps-chat-panel" shadow="xl" style={active ? undefined : { display: 'none' }}>
       <Group justify="space-between" px="md" py="sm" className="ps-chat-header">
         <Text className="ps-heading">{t('chat.title')}</Text>
         <Group gap="xs">
@@ -401,11 +423,11 @@ function ToolRequestView({ request }: { request: ToolRequest }) {
       {entries.filter(([key]) => !(isPluginToggle && (key === 'pluginId' || key === 'enabled'))).map(([key, value]) =>
         key === 'code' ? (
           // the admin confirms exactly this code, so all of it must be readable in a large modal
-          <Stack key={key} gap="xs">
+          <Stack key={key} gap="xs" mt="xs">
             <Button size="xs" onClick={() => setCodeModalOpened(true)}>
               {t('chat.showCode')}
             </Button>
-            <Modal opened={codeModalOpened} onClose={() => setCodeModalOpened(false)} size="90vw" withCloseButton>
+            <Modal opened={codeModalOpened} onClose={() => setCodeModalOpened(false)} size="90vw" withCloseButton zIndex={500}>
               <Code block className="ps-chat-code" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                 {String(value)}
               </Code>
