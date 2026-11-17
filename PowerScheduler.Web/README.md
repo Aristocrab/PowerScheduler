@@ -38,13 +38,19 @@ pnpm typecheck && pnpm lint && pnpm build
 - All times are shown in `Europe/Kyiv`. NodaTime wire strings are parsed only in `src/shared/time`.
   Durations travel as `H:mm:ss` (hours may exceed 24).
 - Wire types are written by hand in `src/shared/api/types.ts`: enums are strings on the wire.
+- The dashboard is an 8-column grid (`.ps-dash` in `theme.css`): the map is 5x4, widgets are 1x1 (small) or 3x2
+  (large) in the three columns beside it. `Plugin` widgets report `small`, or `half`/`full` (both large).
+- The page content scrolls inside `.mantine-AppShell-main`, not the window. Its scrollbar is drawn by
+  `src/app/PageScrollbar.tsx` on top of the content (the native one is hidden where there is a mouse), so it
+  takes no room.
+- Tables use `DataTable` at three quarters of the width on a wide screen; columns have no fixed widths.
 - Map shapes are bundled in `src/features/dashboard/data/ukraine.topo.json` and joined to regions on
   `Region.Code`. Regions without a shape are listed under the map instead of drawn.
 - Add every user-facing string to both `src/shared/i18n/uk.ts` and `en.ts`; the `en` object is typed against `uk`.
 
 ## AI chat
 
-A floating button (bottom right) opens the assistant when the AI is configured (Settings). The answer streams in over `POST /api/Chat/stream` (fetch + server-sent events, `features/chat`); changes proposed by the assistant appear as confirmation cards.
+A floating button (bottom right) opens the assistant when the AI is configured (Settings). The answer streams in over `POST /api/Chat/stream` (fetch + server-sent events, `features/chat`); changes proposed by the assistant appear as confirmation cards. The conversation stays when the panel is closed and is cleared by *New conversation* or by signing in or out. Cancelling a card sends nothing; the cancellation goes with the next message. The empty chat offers example requests (`chat.examples`) that only fill the input.
 
 ## Access
 

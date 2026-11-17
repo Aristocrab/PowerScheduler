@@ -41,8 +41,9 @@ as conditions change. Nobody draws schedules by hand.
 - **Solvers** (algorithms) turn weighted factors and queues into outage assignments. Two are built in.
 - New factors and solvers ship as **DLL plugins**, uploaded in the UI with no restart. Built-in ones are
   written exactly like plugins and can be switched off the same way.
-- Admins can even **describe a plugin in the chat**; the AI writes C#, the server compiles and checks it, and
-  stores it switched off for review.
+- Admins can even **describe a plugin in the chat** (a factor, an algorithm, a widget or several together); the AI
+  writes C#, the server compiles and checks it, and stores it switched off for review. The empty chat offers
+  ready-made example requests.
 
 **Regions and consumers**
 
@@ -298,7 +299,7 @@ erDiagram
 | `User` | `RefreshToken`s |
 
 Enums: `ConsumerPriority` (Low, Normal, High, Critical), `CalculationStatus` (Pending, Running, Succeeded,
-Failed), `UserRole` (Moderator, Admin), `PluginKind` (Factor, Solver, Widget).
+Failed), `UserRole` (Moderator, Admin), `PluginKind` (flags: Factor, Solver, Widget, which can be combined).
 
 Rules:
 
@@ -437,10 +438,12 @@ public sealed class WeekendFactor : IScheduleFactor
 A plugin can add blocks to the dashboard and a settings card to the Settings page. It only **describes** them;
 the site draws them, so a plugin never ships markup or JavaScript.
 
-- `IDashboardWidget`: `Key`, `DisplayNames` (title), optional `Size` (`Half`, `Full`, or `Small`, a compact card in
-  the row of key figures for a single value) and
-  `BuildAsync(WidgetContext, CancellationToken)`, which returns one of `StatWidgetContent` (a number with a
-  caption), `TableWidgetContent`, `BarChartWidgetContent` or `TextWidgetContent`. `WidgetContext` has the
+- `IDashboardWidget`: `Key`, `DisplayNames` (title), `Size` and
+  `BuildAsync(WidgetContext, CancellationToken)`, which returns one of `StatWidgetContent` (a number),
+  `TableWidgetContent`, `BarChartWidgetContent` or `TextWidgetContent`. `Size` is `Small` (a 1x1 cell: one value
+  or a short text) or `Half`/`Full` (both a large 3x2 block, only for a chart, a table or a longer list). A
+  `StatWidgetContent` must be small; a table or a chart must not be. The caption of a stat is the widget title
+  unless `Label` is set (an empty `Label` is fine), and `Hint` is only for a detail that really matters. `WidgetContext` has the
   language (`uk` or `en`), the time, a read-only snapshot of every region and its queues, the plugin's
   `Settings`, a `Logger` and the guarded `Http`.
 - The server caches a widget for 60 seconds and cuts a build off after 5 seconds; a widget that throws or is
@@ -451,13 +454,17 @@ the site draws them, so a plugin never ships markup or JavaScript.
   secrets are stored encrypted and never sent to the browser. Changing them rebuilds the schedules when the
   plugin has factors or algorithms. Values are kept when the plugin is switched off.
 - The built-in **Night hours** and **Weather** plugins use the same mechanism: night start and end hours, the
-  comfortable temperature and its extreme deviation, and a *Weather in Ukraine* card in the row of key figures (one value: the
+  comfortable temperature and its extreme deviation, and a small *Weather in Ukraine* card (one value: the
   average temperature over the regions and how it feels).
-- On the dashboard the **Widgets** button switches each widget (the built-in ones too) on and off. The choice is
-  kept in the browser; a new widget appears switched on. The layout is fixed: built-in blocks first, then the
-  plugin ones in order, one column on a phone.
+- On the dashboard the **Widgets** button switches each widget (the built-in ones too) on and off; a plugin widget
+  shows its plugin name in grey. The choice is kept in the browser; a new widget appears switched on.
+- The dashboard is an 8-column grid on a wide screen: the map takes 5 columns and 4 rows on the left, and the
+  widgets fill the 3 columns on the right, which grow downwards. A row is 160 px (`--ps-row`), a small widget is
+  1x1 and a large one 3x2. The order is fixed: built-in small, plugin small, built-in large (*Top regions*),
+  plugin large. Without the map the widgets use all 8 columns. On a phone: the map, the small widgets two
+  across, then the large ones one by one.
 - The chat can write widgets and settings too (`kind` `widget`); the test run builds the widget once per language
-  on made-up data and checks what it returns.
+  on made-up data, checks what it returns and that its size fits it.
 
 ### Loading and lifecycle
 
@@ -502,13 +509,15 @@ model) is configured in Settings.
 
 ### AI-written plugins
 
-An admin can describe a factor or an algorithm; the assistant writes C#, and the server:
+An admin can describe a factor, an algorithm or a widget; the assistant writes C#. One request may provide
+several kinds together (`kind` is a list such as `factor,widget`): one public class of each listed kind and none
+of an unlisted one, plus at most one settings class. The server:
 
 1. Compiles it with Roslyn.
 2. Runs a source analyzer that allows only a safe subset of APIs (System collections, LINQ, text, NodaTime and
    the plugin contract) and rejects reflection, `typeof`, native code and assembly attributes.
 3. After the admin confirms the card showing the **whole code**, runs a smoke test (contract and key checks,
-   one run on a made-up problem under a 3 s timeout).
+   one run of every component on a made-up problem under a timeout; a widget's size must fit what it returns).
 4. Stores it as `ai-<key>.dll`, **switched off**. Limits: 200 lines, 20 KB. The SHA-256 of the source is logged.
 
 The analyzer is a filter, not a sandbox.
