@@ -229,7 +229,7 @@ export const en: Translation = {
   },
   factors: {
     weight: 'Factor weight',
-    offByPlugin: 'Switched off with its plugin',
+    offByPlugin: 'Plugin is switched off',
   },
   algorithms: {
     active: 'Active',

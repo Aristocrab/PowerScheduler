@@ -227,7 +227,7 @@ export const uk = {
   },
   factors: {
     weight: 'Вага чинника',
-    offByPlugin: 'Вимкнено через плагін',
+    offByPlugin: 'Плагін вимкнено',
   },
   algorithms: {
     active: 'Активний',
