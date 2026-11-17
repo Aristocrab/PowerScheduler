@@ -1,4 +1,4 @@
-import { Button, Card, Collapse, SimpleGrid, Stack, Switch, Text } from '@mantine/core'
+import { Button, Card, Collapse, SimpleGrid, Switch, Text } from '@mantine/core'
 import { IconLayoutDashboard } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useHiddenWidgets } from './hiddenWidgets'
@@ -37,14 +37,15 @@ export function WidgetPickerPanel({ items, opened }: { items: PickerItem[]; open
               checked={!hidden.includes(item.key)}
               onChange={(event) => setVisible(item.key, event.currentTarget.checked)}
               label={
-                <Stack gap={0}>
-                  <Text size="sm">{item.label}</Text>
+                <Text size="sm">
+                  {item.label}
                   {item.source && (
-                    <Text size="xs" c="dimmed">
+                    <Text span c="dimmed" inherit>
+                      {' '}
                       {item.source}
                     </Text>
                   )}
-                </Stack>
+                </Text>
               }
             />
           ))}
