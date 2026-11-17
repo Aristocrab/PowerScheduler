@@ -1,4 +1,4 @@
-import { Button, Card, Collapse, SimpleGrid, Switch, Text } from '@mantine/core'
+import { Box, Button, Card, Collapse, SimpleGrid, Switch, Text } from '@mantine/core'
 import { IconLayoutDashboard } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 import { useHiddenWidgets } from './hiddenWidgets'
@@ -29,6 +29,8 @@ export function WidgetPickerPanel({ items, opened }: { items: PickerItem[]; open
 
   return (
     <Collapse expanded={opened}>
+      {/* the space above the card is padding inside the animated block: a margin would jump when it ends */}
+      <Box pt="xs">
       <Card p="md">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="xs" verticalSpacing="xs">
           {items.map((item) => (
@@ -51,6 +53,7 @@ export function WidgetPickerPanel({ items, opened }: { items: PickerItem[]; open
           ))}
         </SimpleGrid>
       </Card>
+      </Box>
     </Collapse>
   )
 }

@@ -72,11 +72,14 @@ export function DashboardPage() {
 
   return (
     <Stack gap="xs">
-      <Group justify="space-between" gap="xs">
-        <Title order={2}>{t('dashboard.title')}</Title>
-        <WidgetPickerButton opened={pickerOpened} onToggle={() => setPickerOpened((current) => !current)} />
-      </Group>
-      <WidgetPickerPanel items={pickerItems} opened={pickerOpened} />
+      {/* one block, so the stack's gap does not appear all at once when the panel starts to open */}
+      <div>
+        <Group justify="space-between" gap="xs">
+          <Title order={2}>{t('dashboard.title')}</Title>
+          <WidgetPickerButton opened={pickerOpened} onToggle={() => setPickerOpened((current) => !current)} />
+        </Group>
+        <WidgetPickerPanel items={pickerItems} opened={pickerOpened} />
+      </div>
 
       {nothingShown && (
         <Text c="dimmed" size="sm">
