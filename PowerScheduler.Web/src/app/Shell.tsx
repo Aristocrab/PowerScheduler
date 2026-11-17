@@ -1,10 +1,11 @@
 import { AppShell, NavLink, Stack } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { useTranslation } from 'react-i18next'
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { useSession } from '@/shared/auth/session'
 import { visibleNav } from './nav'
+import { PageScrollbar } from './PageScrollbar'
 import { AccountControls, TopBar } from './TopBar'
 
 // The chat (with its Markdown renderer) is the heaviest part and is not needed to show the first page.
@@ -16,6 +17,7 @@ export function Shell() {
   const { t } = useTranslation()
   const role = useSession((s) => s.role)
   const location = useLocation()
+  const [main, setMain] = useState<HTMLElement | null>(null)
   const [navOpened, { toggle: toggleNav, close: closeNav }] = useDisclosure(false)
 
   // Sets the browser tab title to "Page name / PowerScheduler" for each route.
@@ -66,9 +68,10 @@ export function Shell() {
           <AccountControls stacked />
         </Stack>
       </AppShell.Navbar>
-      <AppShell.Main pb={{ base: 88, sm: undefined }}>
+      <AppShell.Main pb={{ base: 88, sm: undefined }} ref={setMain}>
         <Outlet />
       </AppShell.Main>
+      <PageScrollbar target={main} />
       <Suspense fallback={null}>
         <ChatWidget />
       </Suspense>

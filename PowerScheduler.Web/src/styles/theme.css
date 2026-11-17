@@ -233,6 +233,53 @@ body,
   background: transparent;
 }
 
+/* The scrollbar of the page content is drawn by PageScrollbar on top of it, so it takes no room. */
+@media (hover: hover) and (pointer: fine) {
+  .mantine-AppShell-main {
+    scrollbar-width: none;
+  }
+  .mantine-AppShell-main::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.ps-page-scrollbar {
+  position: fixed;
+  top: var(--app-shell-header-offset, 0px);
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  z-index: 150; /* below dialogs and the chat */
+  pointer-events: none;
+}
+
+.ps-page-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  background: #3a3a3a;
+  border-radius: 8px;
+  pointer-events: auto;
+  touch-action: none;
+  will-change: transform;
+}
+
+.ps-page-scrollbar-thumb:hover {
+  background-color: #525252;
+}
+
+.ps-page-scrollbar-thumb[data-dragging] {
+  background-color: var(--ps-accent);
+}
+
+/* on a touch screen the browser's own overlay scrollbar is used */
+@media not ((hover: hover) and (pointer: fine)) {
+  .ps-page-scrollbar {
+    display: none;
+  }
+}
+
 /* Switches, radios and checkboxes show a pointer over the control and its label; disabled ones keep the
    browser's "not allowed" cursor. */
 .mantine-Switch-root:not(:has(input:disabled)),
