@@ -40,7 +40,8 @@ export function TopRegionsChart({ regions }: { regions: RegionMap[] }) {
   }
 
   return (
-    <ResponsiveContainer width="100%" height={Math.max(160, data.length * 32)}>
+    <div className="ps-chart-fill" style={{ height: Math.max(160, data.length * 32) }}>
+    <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--mantine-color-default-border)" horizontal={false} />
         <XAxis type="number" stroke="var(--mantine-color-dimmed)" fontSize={12} />
@@ -60,5 +61,6 @@ export function TopRegionsChart({ regions }: { regions: RegionMap[] }) {
         <Bar dataKey="load" fill="#3b82f6" radius={[0, 3, 3, 0]} />
       </BarChart>
     </ResponsiveContainer>
+    </div>
   )
 }

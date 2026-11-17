@@ -10,7 +10,7 @@ import { PluginWidgetCard } from '@/features/widgets/PluginWidgetCard'
 import { KpiCard } from './KpiCard'
 import { SmallWidgetCard } from '@/features/widgets/SmallWidgetCard'
 import { WidgetPickerButton, WidgetPickerPanel, type PickerItem } from '@/features/widgets/WidgetPicker'
-import type { RegionMap } from '@/shared/api/types'
+import type { Overview, RegionMap } from '@/shared/api/types'
 import { QueryState } from '@/shared/ui/QueryState'
 import { useOverview, useRegionMaps } from '../api/queries'
 import { joinRegions } from '../regionCode'
@@ -55,11 +55,20 @@ export function DashboardPage() {
     })),
   ]
   const visiblePlugin = plugin.filter((widget) => shown(widget.key))
-  // small plugin widgets sit in the row of key figures; the others are blocks of their own
+  // a plugin widget is either small (1x1) or large (3x2); the old half/full sizes count as large
   const smallPlugin = visiblePlugin.filter((widget) => widget.size === 'small')
-  const blockPlugin = visiblePlugin.filter((widget) => widget.size !== 'small')
-  const anyKpi = KPI_KEYS.some(shown) || smallPlugin.length > 0
+  const largePlugin = visiblePlugin.filter((widget) => widget.size !== 'small')
   const nothingShown = BUILT_IN.every((key) => !shown(key)) && visiblePlugin.length === 0
+  const showMap = shown('builtin:map')
+
+  const kpi = (key: (typeof KPI_KEYS)[number], label: string, pick: (data: Overview) => number, tone?: (value: number) => string | undefined) =>
+    shown(key) && (
+      <div key={key} className="ps-dash-item" data-size="small">
+        <QueryState query={overview}>
+          {(data) => <KpiCard label={label} value={pick(data)} colour={tone?.(pick(data))} />}
+        </QueryState>
+      </div>
+    )
 
   return (
     <Stack gap="xs">
@@ -75,11 +84,11 @@ export function DashboardPage() {
         </Text>
       )}
 
-      <div className="ps-dash">
-        {shown('builtin:map') && (
-          // the map spans the rows of the two widgets next to it, when both are there
-          <div className="ps-dash-item" data-size="map" data-rows={anyKpi && shown('builtin:top-regions') ? 2 : 1}>
-            <Card withBorder p="md">
+      {/* map on the left (5 of 8 columns, 4 rows); the widgets on the right: small ones first, then large ones */}
+      <div className="ps-dash" data-map={showMap ? 'on' : 'off'}>
+        {showMap && (
+          <div className="ps-dash-map">
+            <Card withBorder p="md" h="100%">
               <QueryState query={regions}>
                 {(items) =>
                   items.length === 0 ? (
@@ -95,46 +104,32 @@ export function DashboardPage() {
           </div>
         )}
 
-        {anyKpi && (
-          <div className="ps-dash-item" data-size="kpi">
-            <QueryState query={overview}>
-              {(data) => (
-                // two across on a phone; as many as fit on a wide screen
-                <div className="ps-kpis">
-                  {shown('builtin:kpi-without-power') && (
-                    <KpiCard
-                      label={t('dashboard.queuesWithoutPower')}
-                      value={data.queuesWithoutPowerNow}
-                      colour={data.queuesWithoutPowerNow > 0 ? 'azure' : undefined}
-                    />
-                  )}
-                  {shown('builtin:kpi-regions') && <KpiCard label={t('dashboard.regions')} value={data.regionCount} />}
-                  {shown('builtin:kpi-queues') && <KpiCard label={t('dashboard.queues')} value={data.consumerQueueCount} />}
-                  {smallPlugin.map((widget) => (
-                    <SmallWidgetCard key={widget.key} widget={widget} />
-                  ))}
-                </div>
-              )}
-            </QueryState>
-          </div>
-        )}
+        <div className="ps-dash-side">
+          {kpi('builtin:kpi-without-power', t('dashboard.queuesWithoutPower'), (d) => d.queuesWithoutPowerNow, (v) => (v > 0 ? 'azure' : undefined))}
+          {kpi('builtin:kpi-regions', t('dashboard.regions'), (d) => d.regionCount)}
+          {kpi('builtin:kpi-queues', t('dashboard.queues'), (d) => d.consumerQueueCount)}
+          {smallPlugin.map((widget) => (
+            <div key={widget.key} className="ps-dash-item" data-size="small">
+              <SmallWidgetCard widget={widget} />
+            </div>
+          ))}
 
-        {shown('builtin:top-regions') && (
-          <div className="ps-dash-item" data-size="chart">
-            <Card withBorder p="md">
-              <Text className="ps-heading" mb="xs">
-                {t('dashboard.topRegions')}
-              </Text>
-              <QueryState query={regions}>{(items) => <TopRegionsChart regions={items} />}</QueryState>
-            </Card>
-          </div>
-        )}
-
-        {blockPlugin.map((widget) => (
-          <div key={widget.key} className="ps-dash-item" data-size={widget.size}>
-            <PluginWidgetCard widget={widget} />
-          </div>
-        ))}
+          {shown('builtin:top-regions') && (
+            <div className="ps-dash-item" data-size="large">
+              <Card withBorder p="md">
+                <Text className="ps-heading" mb="xs">
+                  {t('dashboard.topRegions')}
+                </Text>
+                <QueryState query={regions}>{(items) => <TopRegionsChart regions={items} />}</QueryState>
+              </Card>
+            </div>
+          )}
+          {largePlugin.map((widget) => (
+            <div key={widget.key} className="ps-dash-item" data-size="large">
+              <PluginWidgetCard widget={widget} />
+            </div>
+          ))}
+        </div>
       </div>
     </Stack>
   )

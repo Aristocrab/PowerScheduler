@@ -33,14 +33,15 @@ export function UkraineMap({ regions, selectedId, onSelect }: Props) {
   })
 
   return (
-    <Box pos="relative">
+    <Box pos="relative" className="ps-map-box">
       <svg
         ref={svg}
+        className="ps-map-svg"
         viewBox={map.viewBox}
         role="img"
         aria-label={t('dashboard.regions')}
         // not zoomed: a finger on the map still scrolls the page; zoomed in: it pans the map
-        style={{ width: '100%', height: 'auto', touchAction: map.zoom > 1 ? 'none' : 'pan-y', userSelect: 'none' }}
+        style={{ touchAction: map.zoom > 1 ? 'none' : 'pan-y', userSelect: 'none' }}
         {...map.handlers}
       >
         {ordered.map(({ code, shape }) => {

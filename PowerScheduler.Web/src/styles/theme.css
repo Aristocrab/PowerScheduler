@@ -584,51 +584,98 @@ body,
   transform: none;
 }
 
-/* ---------- dashboard widgets: one column on a phone, a 12-column grid on a wide screen ---------- */
-
-/* One gap for everything on the dashboard: between blocks, and between the key-figure cards. */
-.ps-dash,
-.ps-kpis {
-  --ps-dash-gap: var(--mantine-spacing-xs);
-}
+/* ---------- dashboard widgets ----------
+   Wide screen: an 8-column grid. The map takes 5 columns and 4 rows on the left; the widgets sit in the 3 columns on the
+   right, which grow downwards. A small widget is 1x1, a large one 3x2, and the small ones come first.
+   Narrow screen: the map, then the small widgets two across, then the large ones one by one. */
 
 .ps-dash {
+  --ps-dash-gap: var(--mantine-spacing-xs);
+  --ps-row: 160px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--ps-dash-gap);
-  align-items: start;
 }
 
+.ps-dash-map,
 .ps-dash-item {
   min-width: 0;
 }
 
+.ps-dash-side {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ps-dash-gap);
+  align-items: stretch;
+}
+
+.ps-dash-item[data-size='large'] {
+  grid-column: 1 / -1;
+}
+
+.ps-dash-item > .mantine-Card-root,
+.ps-dash-map > .mantine-Card-root {
+  display: flex;
+  flex-direction: column;
+}
+
+.ps-map-svg {
+  width: 100%;
+  height: auto;
+}
+
 @media (min-width: 75em) {
   .ps-dash {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+    align-items: start;
+  }
+
+  .ps-dash[data-map='off'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ps-dash-map {
+    height: calc(4 * var(--ps-row) + 3 * var(--ps-dash-gap));
+  }
+
+  .ps-dash-map > .mantine-Card-root {
+    height: 100%;
+  }
+
+  .ps-map-box {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .ps-map-svg {
+    height: 100%;
+  }
+
+  .ps-dash-side {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: var(--ps-row);
     grid-auto-flow: dense;
   }
 
-  /* Everything sits on the same two halves, so edges line up from row to row. */
-  .ps-dash-item[data-size='map'],
-  .ps-dash-item[data-size='kpi'],
-  .ps-dash-item[data-size='chart'],
-  .ps-dash-item[data-size='half'] {
-    grid-column: span 6;
+  .ps-dash[data-map='off'] .ps-dash-side {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 
-  .ps-dash-item[data-size='full'] {
-    grid-column: span 12;
-  }
-
-  /* The map reaches down to the bottom of the two blocks beside it, so the rows below start on one line. */
-  .ps-dash-item[data-rows='2'] {
+  .ps-dash-item[data-size='large'] {
+    grid-column: span 3;
     grid-row: span 2;
-    align-self: stretch;
   }
 
-  .ps-dash-item[data-rows='2'] > .mantine-Card-root {
+  /* a card that holds more than its cell scrolls inside itself */
+  .ps-dash-item > .mantine-Card-root {
     height: 100%;
+    overflow: auto;
+  }
+
+  .ps-chart-fill {
+    flex: 1;
+    min-height: 0;
+    height: auto !important;
   }
 }
 
@@ -670,20 +717,6 @@ a,
 label,
 [role='button'] {
   touch-action: manipulation;
-}
-
-/* The row of key figures: equal cards, two across on a phone, as many as fit on a wide screen. */
-.ps-kpis {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--ps-dash-gap);
-  align-items: stretch;
-}
-
-@media (min-width: 48em) {
-  .ps-kpis {
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  }
 }
 
 .ps-kpi-value {
