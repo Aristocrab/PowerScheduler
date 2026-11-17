@@ -11,7 +11,11 @@ namespace PowerScheduler.Application.Features.PluginAuthoring;
 
 public sealed class PluginSmokeTestOutcome
 {
+    /// <summary>The key of the first component (a factor, then an algorithm, then a widget); the plugin file is named after it.</summary>
     public string? Key { get; init; }
+
+    /// <summary>The key of every component the plugin provides, with its kind.</summary>
+    public IReadOnlyList<(PluginKind Kind, string Key)> Keys { get; init; } = [];
 
     public IReadOnlyList<string> Errors { get; init; } = [];
 
@@ -61,20 +65,38 @@ public static class PluginSmokeTest
     private static async Task<PluginSmokeTestOutcome> InspectAndRunAsync(Assembly assembly, PluginKind kind, TimeSpan limit, CancellationToken cancellationToken)
     {
         var publicClasses = assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false, IsPublic: true }).ToList();
-        var types = publicClasses
-            .Where(type => typeof(IScheduleFactor).IsAssignableFrom(type)
-                           || typeof(IScheduleSolver).IsAssignableFrom(type)
-                           || typeof(IDashboardWidget).IsAssignableFrom(type))
-            .ToList();
-        if (types.Count != 1)
+
+        // One class of every kind the plugin was asked to provide, and none of a kind it was not asked for.
+        var components = new List<(PluginKind Kind, Type Type)>();
+        foreach (var (candidate, contract) in new[]
+                 {
+                     (PluginKind.Factor, typeof(IScheduleFactor)),
+                     (PluginKind.Solver, typeof(IScheduleSolver)),
+                     (PluginKind.Widget, typeof(IDashboardWidget))
+                 })
         {
-            return Failed($"The code must contain exactly one public class that implements {ExpectedInterface(kind)}; found {types.Count}.");
+            var found = publicClasses.Where(type => contract.IsAssignableFrom(type)).ToList();
+            if (kind.HasFlag(candidate))
+            {
+                if (found.Count != 1)
+                {
+                    return Failed($"The code must contain exactly one public class that implements {contract.Name}; found {found.Count}.");
+                }
+
+                components.Add((candidate, found[0]));
+            }
+            else if (found.Count > 0)
+            {
+                return Failed($"The code contains a class that implements {contract.Name}, but the kind does not include '{candidate.ToString().ToLowerInvariant()}'. List every kind the plugin provides, for example 'factor,widget'.");
+            }
         }
 
-        var type = types[0];
-        if (type.GetConstructor(Type.EmptyTypes) is null)
+        foreach (var (_, type) in components)
         {
-            return Failed($"{type.Name} needs a public parameterless constructor.");
+            if (type.GetConstructor(Type.EmptyTypes) is null)
+            {
+                return Failed($"{type.Name} needs a public parameterless constructor.");
+            }
         }
 
         // A plugin may also declare settings, in one more class. They are checked and their defaults are what the run sees.
@@ -118,22 +140,28 @@ public static class PluginSmokeTest
             settings = new PluginSettings(defaults);
         }
 
-        var instance = Activator.CreateInstance(type);
-        return instance switch
+        var keys = new List<(PluginKind Kind, string Key)>();
+        foreach (var (componentKind, type) in components)
         {
-            IScheduleFactor factor when kind == PluginKind.Factor => await RunFactorAsync(factor, settings, limit, cancellationToken),
-            IScheduleSolver solver when kind == PluginKind.Solver => await RunSolverAsync(solver, settings, limit, cancellationToken),
-            IDashboardWidget widget when kind == PluginKind.Widget => await RunWidgetAsync(widget, settings, limit, cancellationToken),
-            _ => Failed($"The class implements the wrong interface: a {kind.ToString().ToLowerInvariant()} was expected.")
-        };
-    }
+            var instance = Activator.CreateInstance(type);
+            var outcome = instance switch
+            {
+                IScheduleFactor factor when componentKind == PluginKind.Factor => await RunFactorAsync(factor, settings, limit, cancellationToken),
+                IScheduleSolver solver when componentKind == PluginKind.Solver => await RunSolverAsync(solver, settings, limit, cancellationToken),
+                IDashboardWidget widget when componentKind == PluginKind.Widget => await RunWidgetAsync(widget, settings, limit, cancellationToken),
+                _ => Failed($"The class {type.Name} implements the wrong interface.")
+            };
 
-    private static string ExpectedInterface(PluginKind kind) => kind switch
-    {
-        PluginKind.Factor => nameof(IScheduleFactor),
-        PluginKind.Solver => nameof(IScheduleSolver),
-        _ => nameof(IDashboardWidget)
-    };
+            if (!outcome.Succeeded)
+            {
+                return outcome;
+            }
+
+            keys.Add((componentKind, outcome.Key!));
+        }
+
+        return new PluginSmokeTestOutcome { Key = keys[0].Key, Keys = keys };
+    }
 
     private static async Task<PluginSmokeTestOutcome> RunWidgetAsync(IDashboardWidget widget, PluginSettings settings, TimeSpan limit, CancellationToken cancellationToken)
     {

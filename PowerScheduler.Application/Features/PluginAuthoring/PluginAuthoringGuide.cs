@@ -6,7 +6,7 @@ namespace PowerScheduler.Application.Features.PluginAuthoring;
 public static class PluginAuthoringGuide
 {
     public const string Text = """
-        You write ONE C# source file with ONE public class that implements IScheduleFactor (a factor), IScheduleSolver (an algorithm) or IDashboardWidget (a dashboard widget). The same file may also contain ONE more public class that implements IPluginSettings (the settings of the plugin). The system compiles it; you never produce a DLL.
+        You write ONE C# source file. By default it has ONE public class that implements IScheduleFactor (a factor), IScheduleSolver (an algorithm) or IDashboardWidget (a dashboard widget). When the user asks for several things that belong together (for example a factor and a widget that shows it), the same file may hold ONE class of each kind, and you pass every kind to the tools separated by commas, for example kind = "factor,widget"; never two classes of the same kind, and never a kind you did not list. The same file may also contain ONE more public class that implements IPluginSettings (the settings of the plugin). The system compiles it; you never produce a DLL.
 
         RULES
         - Up to 200 lines and 20 KB. Public sealed classes with a public parameterless constructor. No namespace is required.

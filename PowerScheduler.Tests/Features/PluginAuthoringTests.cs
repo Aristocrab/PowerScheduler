@@ -285,6 +285,33 @@ public sealed class PluginAuthoringTests
         outcome.Key.ShouldBe("queue-count");
     }
 
+    private static string FactorAndWidgetSource() =>
+        GoodFactor + "\n" + string.Join('\n', WidgetWithSettings.Split('\n').Where(line => !line.StartsWith("using ", StringComparison.Ordinal)));
+
+    [Fact]
+    public async Task SmokeTest_AcceptsAFactorAndAWidgetInOnePlugin_WhenBothKindsAreListed()
+    {
+        var compiled = Compile(FactorAndWidgetSource());
+        compiled.Errors.ShouldBeEmpty();
+
+        var outcome = await PluginSmokeTest.RunAsync(compiled.Assembly!, PluginKind.Factor | PluginKind.Widget, CancellationToken.None);
+
+        outcome.Errors.ShouldBeEmpty();
+        outcome.Keys.ShouldBe([(PluginKind.Factor, "rain-risk"), (PluginKind.Widget, "queue-count")]);
+    }
+
+    [Fact]
+    public async Task SmokeTest_RejectsAKindThatWasNotListed()
+    {
+        var compiled = Compile(FactorAndWidgetSource());
+        compiled.Errors.ShouldBeEmpty();
+
+        var outcome = await PluginSmokeTest.RunAsync(compiled.Assembly!, PluginKind.Factor, CancellationToken.None);
+
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Errors.Single().ShouldContain("does not include 'widget'");
+    }
+
     [Fact]
     public void ACompiledWidgetPlugin_IsSeenByTheLoaderAsAWidgetWithSettings_AndNothingElse()
     {
@@ -330,7 +357,7 @@ public sealed class PluginAuthoringTests
         var outcome = await PluginSmokeTest.RunAsync(Compile(code).Assembly!, PluginKind.Widget, CancellationToken.None);
 
         outcome.Succeeded.ShouldBeFalse();
-        outcome.Errors.ShouldContain(error => error.Contains("only for a widget that shows one value", StringComparison.Ordinal));
+        outcome.Errors.ShouldContain(error => error.Contains("does not fit a small card", StringComparison.Ordinal));
     }
 
     [Fact]

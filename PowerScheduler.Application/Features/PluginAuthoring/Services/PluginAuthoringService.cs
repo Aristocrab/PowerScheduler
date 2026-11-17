@@ -56,15 +56,18 @@ public sealed class PluginAuthoringService : IPluginAuthoringService
             return Failed(test.Errors);
         }
 
-        var taken = request.Kind switch
+        foreach (var (componentKind, key) in test.Keys)
         {
-            PluginKind.Factor => _registry.IsFactorKeyTaken(test.Key),
-            PluginKind.Solver => _registry.IsSolverKeyTaken(test.Key),
-            _ => _registry.IsWidgetKeyTaken(test.Key)
-        };
-        if (taken)
-        {
-            return Failed($"The key '{test.Key}' is already used by another {request.Kind.ToString().ToLowerInvariant()}. Choose a different key.");
+            var taken = componentKind switch
+            {
+                PluginKind.Factor => _registry.IsFactorKeyTaken(key),
+                PluginKind.Solver => _registry.IsSolverKeyTaken(key),
+                _ => _registry.IsWidgetKeyTaken(key)
+            };
+            if (taken)
+            {
+                return Failed($"The key '{key}' is already used by another {componentKind.ToString().ToLowerInvariant()}. Choose a different key.");
+            }
         }
 
         await using var content = new MemoryStream(compiled.Assembly);

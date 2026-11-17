@@ -560,7 +560,7 @@ public sealed class ChatToolsFactory
     private static object GetPluginAuthoringGuide() => new { guide = PluginAuthoringGuide.Text };
 
     private async Task<object> CheckPluginCodeAsync(
-        [Description("factor, solver or widget.")] string kind,
+        [Description("What the plugin provides: factor, solver, widget, or several separated by commas (for example \"factor,widget\"): one class of each.")] string kind,
         [Description("The full C# source of the plugin.")] string code,
         CancellationToken cancellationToken)
     {
@@ -571,7 +571,7 @@ public sealed class ChatToolsFactory
     }
 
     private async Task<object> CreatePluginAsync(
-        [Description("factor, solver or widget (a dashboard widget; its code may also declare plugin settings).")] string kind,
+        [Description("What the plugin provides: factor, solver, widget (a dashboard widget), or several separated by commas (for example \"factor,solver,widget\"): one class of each. The code may also declare plugin settings.")] string kind,
         [Description("The plugin name in Ukrainian.")] string nameUk,
         [Description("The plugin name in English.")] string nameEn,
         [Description("The full C# source of the plugin.")] string code,
@@ -585,10 +585,21 @@ public sealed class ChatToolsFactory
             : new { ok = false, plugin = (string?)null, enabled = (bool?)null, errors = result.Errors };
     }
 
-    private static PluginKind ParseKind(string kind) =>
-        Enum.TryParse<PluginKind>(kind?.Trim(), ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)
-            ? parsed
-            : throw new DomainException("The kind must be 'factor', 'solver' or 'widget'.");
+    private static PluginKind ParseKind(string kind)
+    {
+        var result = (PluginKind)0;
+        foreach (var part in (kind ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!Enum.TryParse<PluginKind>(part, ignoreCase: true, out var single) || !Enum.IsDefined(single))
+            {
+                throw new DomainException("The kind must be 'factor', 'solver' or 'widget', or several of them separated by commas.");
+            }
+
+            result |= single;
+        }
+
+        return result == 0 ? throw new DomainException("The kind must be 'factor', 'solver' or 'widget', or several of them separated by commas.") : result;
+    }
 
     // ---- helpers
 
