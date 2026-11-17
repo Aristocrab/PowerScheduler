@@ -8,6 +8,7 @@ import type { Plugin } from '@/shared/api/types'
 import { api } from '@/shared/api/http'
 import { localName } from '@/shared/i18n/localName'
 import { useSession } from '@/shared/auth/session'
+import { useCanCreateWithAi } from './useCanCreateWithAi'
 import { notifyPluginState, notifySaved } from '@/shared/ui/mutations'
 import { useChatStore } from './chatStore'
 import { SimpleMarkdown } from './SimpleMarkdown'
@@ -116,6 +117,7 @@ function ChatPanel({ active, onClose }: { active: boolean; onClose: () => void }
   // the draft lives in the store so that a page can open the chat with a phrase already typed
   const draft = useChatStore((s) => s.draft)
   const setDraft = useChatStore((s) => s.setDraft)
+  const openWith = useChatStore((s) => s.openWith)
   const focusRequest = useChatStore((s) => s.focusRequest)
   const input = useRef<HTMLTextAreaElement>(null)
   const [busy, setBusy] = useState(false)
@@ -246,6 +248,7 @@ function ChatPanel({ active, onClose }: { active: boolean; onClose: () => void }
   }
 
   const staff = role !== null
+  const canCreate = useCanCreateWithAi()
   const lastAssistant = [...items].reverse().find((item): item is AssistantItem => item.kind === 'assistant')
 
   return (
@@ -266,9 +269,26 @@ function ChatPanel({ active, onClose }: { active: boolean; onClose: () => void }
 
       <div className="ps-chat-messages" ref={scroller}>
         {items.length === 0 && (
-          <Text size="sm" c="dimmed">
-            {staff ? t('chat.emptyStaff') : t('chat.empty')}
-          </Text>
+          <Stack gap="sm">
+            <Text size="sm" c="dimmed">
+              {staff ? t('chat.emptyStaff') : t('chat.empty')}
+            </Text>
+            {canCreate && (
+              // they only put the start of the phrase in the input; the user finishes and sends it
+              <Group gap="xs">
+                {(['widget', 'factor', 'solver'] as const).map((kind) => (
+                  <Button
+                    key={kind}
+                    variant="default"
+                    size="compact-sm"
+                    onClick={() => openWith(t(`chat.examples.${kind}.prompt`))}
+                  >
+                    {t(`chat.examples.${kind}.label`)}
+                  </Button>
+                ))}
+              </Group>
+            )}
+          </Stack>
         )}
         <Stack gap="sm">
           {items.map((item) => {

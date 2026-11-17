@@ -129,9 +129,15 @@ export const en: Translation = {
       solver: 'Create an algorithm with the AI?',
       plugin: 'Create a plugin with the AI?',
     },
+    examples: {
+      widget: { label: 'Create a widget System mood', prompt: 'Create a widget System mood that shows one value, an emoji that depends on the percentage of queues without power right now: 😄 happy when fewer than 20% of the queues are without power, 😐 neutral from 20% to 50%, 😢 sad above 50%. It must be a small widget.' },
+      factor: { label: 'Create a factor Lunch break', prompt: 'Create a factor Lunch break: in Kyiv time, from 12:00 to 14:00 outages are easier to accept (high tolerance, 1.0), at all other hours the tolerance is medium (0.5).' },
+      solver: { label: 'Create an algorithm Even blocks', prompt: 'Create an algorithm Even blocks: all queues are switched off in turn in blocks of the same length (2 hours each), so that the total outage time of the different queues is as equal as possible.' },
+    },
     createPhrase: {
       factor: 'Create a factor ',
       solver: 'Create an algorithm ',
+      widget: 'Create a widget ',
       plugin: 'Create a plugin ',
     },
     args: {
