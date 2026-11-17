@@ -358,6 +358,14 @@ body,
   pointer-events: auto;
 }
 
+/* While a file is dragged anywhere over the page the upload area lights up in the hover colour; a file of the wrong kind stays red. */
+.ps-dropzone[data-dragging],
+.ps-dropzone[data-accept] {
+  background-color: var(--mantine-color-default-hover);
+  border-color: var(--mantine-color-default-border);
+  color: inherit;
+}
+
 /* ---------- schedules: region cards and the day timeline ---------- */
 
 .ps-region-card {

@@ -45,7 +45,6 @@ export function FactorsPage() {
           { header: t('plugins.source'), cell: (f) => <PluginSource plugin={f.plugin} /> },
           {
             header: t('factors.weight'),
-            width: 320,
             cell: (f) => <WeightEditor key={`${f.id}-${f.weight.updatedAt}-${String(f.plugin?.enabled)}`} factor={f} />,
           },
         ]}

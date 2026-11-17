@@ -43,7 +43,6 @@ export function CapacityPage() {
           },
           {
             header: t('capacity.capacity'),
-            width: 260,
             cell: (r) => <CapacityEditor key={`${r.regionId}-${String(r.capacityMw)}`} row={r} />,
           },
           { header: t('common.status'), cell: (r) => <State row={r} /> },

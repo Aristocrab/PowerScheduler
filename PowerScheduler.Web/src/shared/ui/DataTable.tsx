@@ -9,7 +9,6 @@ import { QueryState } from './QueryState'
 export interface Column<T> {
   header: string
   cell: (row: T) => ReactNode
-  width?: number | string
 }
 
 interface Props<T> {
@@ -24,6 +23,8 @@ interface Props<T> {
 export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appendRow }: Props<T>) {
   const { t } = useTranslation()
   const isMobile = useMediaQuery('(max-width: 48em)') ?? false
+  // three quarters of the width on a wide screen, all of it on a phone
+  const tableWidth = isMobile ? '100%' : '75%'
   return (
     <QueryState query={query}>
       {(data) => {
@@ -45,11 +46,11 @@ export function DataTable<T>({ query, columns, rowKey, page, onPageChange, appen
               </Text>
             ) : (
               <Table.ScrollContainer minWidth={420}>
-                <Table highlightOnHover withRowBorders={false} verticalSpacing="sm">
+                <Table highlightOnHover withRowBorders={false} verticalSpacing="sm" w={tableWidth}>
                   <Table.Thead>
                     <Table.Tr>
                       {columns.map((column) => (
-                        <Table.Th key={column.header} w={column.width}>
+                        <Table.Th key={column.header}>
                           {column.header}
                         </Table.Th>
                       ))}

@@ -55,7 +55,6 @@ export function AlgorithmsPage() {
         columns={[
           {
             header: t('algorithms.active'),
-            width: 90,
             cell: (a) => (
               <Radio
                 checked={a.isActive}

@@ -1,4 +1,5 @@
 import { useMediaQuery } from '@mantine/hooks'
+import { useEffect, useState } from 'react'
 import { Group, Loader, Stack, Switch, Table, Text } from '@mantine/core'
 import { Dropzone } from '@mantine/dropzone'
 import { IconPuzzle, IconUpload } from '@tabler/icons-react'
@@ -16,6 +17,40 @@ import { PageHeader } from '@/shared/ui/PageHeader'
 import { PAGE_SIZE, usePageParam } from '@/shared/ui/paging'
 import { PluginLink } from './PluginLink'
 
+/** True while a file is being dragged anywhere over the window, so the drop area can light up before it is reached. */
+function useFileDragging(): boolean {
+  const [dragging, setDragging] = useState(false)
+  useEffect(() => {
+    let depth = 0
+    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
+    const enter = (event: DragEvent) => {
+      if (!hasFiles(event)) return
+      depth += 1
+      setDragging(true)
+    }
+    const leave = (event: DragEvent) => {
+      if (!hasFiles(event)) return
+      depth = Math.max(0, depth - 1)
+      if (depth === 0) setDragging(false)
+    }
+    const end = () => {
+      depth = 0
+      setDragging(false)
+    }
+    window.addEventListener('dragenter', enter)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', end)
+    window.addEventListener('dragend', end)
+    return () => {
+      window.removeEventListener('dragenter', enter)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', end)
+      window.removeEventListener('dragend', end)
+    }
+  }, [])
+  return dragging
+}
+
 /** "Widget, algorithm (2)": what a plugin adds, the count in brackets when there is more than one. */
 function provides(plugin: Plugin, t: TFunction): string {
   const parts = [
@@ -31,6 +66,7 @@ function provides(plugin: Plugin, t: TFunction): string {
 }
 
 export function PluginsPage() {
+  const fileDragging = useFileDragging()
   const { t, i18n } = useTranslation()
   const isMobile = useMediaQuery('(max-width: 48em)') ?? false
   const canCreateWithAi = useCanCreateWithAi()
@@ -73,6 +109,8 @@ export function PluginsPage() {
     <Stack>
       <PageHeader title={t('nav.plugins')} />
       <Dropzone
+        className="ps-dropzone"
+        data-dragging={fileDragging || undefined}
         onDrop={(files) => files[0] && upload.mutate(files[0])}
         accept={{ 'application/x-msdownload': ['.dll'], 'application/octet-stream': ['.dll'] }}
         multiple={false}
@@ -97,10 +135,15 @@ export function PluginsPage() {
           {
             header: t('common.name'),
             cell: (p) => (
-              <Group gap={6} wrap="nowrap">
-                <IconPuzzle size={16} />
-                <PluginLink id={p.id} name={p.name} />
-              </Group>
+              <Stack gap={0}>
+                <Group gap={6} wrap="nowrap">
+                  <IconPuzzle size={16} />
+                  <PluginLink id={p.id} name={p.name} />
+                </Group>
+                <Text size="xs" c="dimmed" className="ps-mono">
+                  {p.isBuiltIn ? t('plugins.builtIn') : p.fileName}
+                </Text>
+              </Stack>
             ),
           },
           {
@@ -108,17 +151,7 @@ export function PluginsPage() {
             cell: (p) => <Text size="sm">{provides(p, t)}</Text>,
           },
           {
-            header: t('plugins.source'),
-           
-            cell: (p) => (
-              <Text size="xs" c="dimmed" className="ps-mono">
-                {p.isBuiltIn ? t('plugins.builtIn') : p.fileName}
-              </Text>
-            ),
-          },
-          {
             header: t('common.enabled'),
-            width: 100,
             cell: (p) =>
               toggle.isPending && toggle.variables?.id === p.id ? (
                 <Loader size="xs" />
@@ -133,8 +166,6 @@ export function PluginsPage() {
               <Table.Td>
                 <CreateWithAi kind="plugin" inTable />
               </Table.Td>
-              <Table.Td />
-              <Table.Td />
               <Table.Td />
               <Table.Td />
             </Table.Tr>

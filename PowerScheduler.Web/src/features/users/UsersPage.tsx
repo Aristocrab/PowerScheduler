@@ -55,7 +55,6 @@ export function UsersPage() {
           { header: t('users.created'), cell: (u) => formatDateTime(u.createdAt, i18n.language) },
           {
             header: t('common.actions'),
-            width: 80,
             cell: (u) => (
               <ActionIcon
                 variant="subtle"
