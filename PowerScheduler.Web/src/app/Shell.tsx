@@ -2,7 +2,7 @@ import { AppShell, NavLink, Stack } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { useTranslation } from 'react-i18next'
 import { Suspense, lazy, useEffect } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { useSession } from '@/shared/auth/session'
 import { visibleNav } from './nav'
 import { AccountControls, TopBar } from './TopBar'
@@ -16,7 +16,6 @@ export function Shell() {
   const { t } = useTranslation()
   const role = useSession((s) => s.role)
   const location = useLocation()
-  const navigate = useNavigate()
   const [navOpened, { toggle: toggleNav, close: closeNav }] = useDisclosure(false)
 
   // Sets the browser tab title to "Page name / PowerScheduler" for each route.
@@ -57,7 +56,8 @@ export function Shell() {
               key={item.path}
               active={active}
               label={t(item.labelKey)}
-              onClick={() => void navigate(item.path)}
+              component={Link}
+              to={item.path}
               styles={{ label: { fontWeight: 500 } }}
             />
           )

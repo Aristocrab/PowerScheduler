@@ -39,8 +39,8 @@ export function LoginPage() {
           <Stack>
             <Title order={3}>{t('auth.title')}</Title>
             {failed && <Alert color="red">{t('auth.invalid')}</Alert>}
-            <TextInput label={t('auth.username')} autoFocus required {...form.getInputProps('username')} />
-            <PasswordInput label={t('auth.password')} required {...form.getInputProps('password')} />
+            <TextInput label={t('auth.username')} autoComplete="username" autoFocus required {...form.getInputProps('username')} />
+            <PasswordInput label={t('auth.password')} autoComplete="current-password" required {...form.getInputProps('password')} />
             <Button type="submit" loading={busy}>
               {t('auth.submit')}
             </Button>
